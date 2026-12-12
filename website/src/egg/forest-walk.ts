@@ -272,9 +272,8 @@ export function walkIn(btn: HTMLButtonElement, email: string) {
         b: HZ + CAM_H * k,
       };
     } else cabin = null;
-    btn.classList.toggle("at-end", step === STEPS);
     if (leaving && t === 0 && (reduce || knockA < 0.01)) {
-      btn.classList.remove("walking", "at-end", "knock");
+      btn.classList.remove("walking");
       running = leaving = false;
       return;
     }
@@ -310,9 +309,6 @@ export function walkIn(btn: HTMLButtonElement, email: string) {
     );
   };
 
-  btn.addEventListener("pointermove", (e) =>
-    btn.classList.toggle("knock", onCabin(e)),
-  );
   btn.addEventListener("click", (e) => {
     if (step < STEPS) return go(1);
     // a keyboard click (detail 0) at the cabin knocks too
