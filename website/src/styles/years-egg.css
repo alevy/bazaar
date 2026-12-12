@@ -368,6 +368,7 @@ body.egg-5 > :is(header, footer, .egg-banner),
 }
 .exit strong {
   color: var(--fg-strong);
+  font-weight: 500;
 }
 .dead-yr {
   font-family: "Geist Mono Variable", ui-monospace, monospace;
