@@ -370,16 +370,14 @@ body.egg-5 > :is(header, footer, .egg-banner),
   color: var(--fg-strong);
   font-weight: 500;
 }
-.dead-yr {
+.dead-yr,
+.dead-yr:hover {
   font-family: "Geist Mono Variable", ui-monospace, monospace;
   font-size: 13px;
   color: #6b6660;
+  /* Easter egg in the egg: a link that looks like plain text */
   text-decoration: none;
-}
-/* Easter egg in the egg: one more click on the year writes to whoever's left */
-.dead-yr:hover,
-.dead-yr:focus-visible {
-  color: var(--fg);
+  cursor: text;
 }
 
 @media (max-width: 560px) {
