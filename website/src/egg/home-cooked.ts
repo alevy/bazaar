@@ -385,6 +385,17 @@ const STEPS = [
   ["Put it online", "any static host"],
   ["Send the link", "your people sign in"],
 ];
+// The ring's names. Only the last is a way in: it emails us.
+const RINGS = [
+  "home-cooked ring",
+  "barefoot dev ring",
+  "long tail ring",
+  "situated software ring",
+  "kitchen table ring",
+  "party-of-one ring",
+  "small web ring",
+];
+const MAIL = `mailto:sascha@bzr.dev?subject=${encodeURIComponent("What's cooking?")}`;
 const LABELS = ["It's called", "It's for", "Each person keeps", "They share"];
 
 const esc = (s: string) =>
@@ -451,7 +462,7 @@ function page(app: App) {
     </section>
     <section class="hc-end">
       <h2>Build something for your people <em>tonight.</em></h2>
-      <p class="hc-ring" aria-hidden="true"><span>← prev</span><span>home-cooked ring</span><span>next →</span></p>
+      <p class="hc-ring"><button type="button" data-ring="-1">← prev</button><span class="hc-ring-name" aria-live="polite">${RINGS[0]}</span><button type="button" data-ring="1">next →</button></p>
       <p class="hc-back"><button type="button" class="hc-close">back to the plain page</button> · esc</p>
     </section>
   </div>`;
@@ -557,6 +568,23 @@ export function cookIn(trigger: HTMLElement, app: App) {
     setTimeout(() => (copy.textContent = "Copy the recipe"), 2000);
   });
   render();
+
+  // The ring: prev and next walk its names, plus one window still free
+  const ring = root.querySelector<HTMLElement>(".hc-ring-name")!;
+  let at = 0;
+  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-ring]"))
+    b.addEventListener("click", () => {
+      const step = Number(b.dataset.ring);
+      at = (at + step + RINGS.length + 1) % (RINGS.length + 1);
+      ring.innerHTML =
+        at === RINGS.length
+          ? `<a href="${MAIL}">your window here</a>`
+          : RINGS[at];
+      ring.style.setProperty("--d", String(step));
+      ring.classList.remove("hc-swap");
+      void ring.offsetWidth;
+      ring.classList.add("hc-swap");
+    });
 
   // Everything behind the egg goes quiet until it closes
   const behind = [...document.body.children].filter((el) => el !== root);
