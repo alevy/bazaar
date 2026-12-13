@@ -578,13 +578,16 @@ export function cookIn(trigger: HTMLElement, app: App) {
       at = (at + step + RINGS.length + 1) % (RINGS.length + 1);
       ring.innerHTML =
         at === RINGS.length
-          ? `<a href="${MAIL}">your window here</a>`
+          ? `<button type="button" class="hc-mail">your window here</button>`
           : RINGS[at];
       ring.style.setProperty("--d", String(step));
       ring.classList.remove("hc-swap");
       void ring.offsetWidth;
       ring.classList.add("hc-swap");
     });
+  ring.addEventListener("click", (e) => {
+    if ((e.target as Element).closest(".hc-mail")) location.href = MAIL;
+  });
 
   // Everything behind the egg goes quiet until it closes
   const behind = [...document.body.children].filter((el) => el !== root);
