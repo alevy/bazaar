@@ -724,9 +724,7 @@ const roadmap = [
           </div>
         </div>
       </div>
-      <a class="dead-yr" href="mailto:sascha@bzr.dev?subject=Still%20alive%3F"
-        >© <span data-yo="5"></span></a
-      >
+      <button type="button" class="dead-yr">© <span data-yo="5"></span></button>
     </div>
   </section>
 
@@ -826,6 +824,10 @@ const roadmap = [
         e.preventDefault();
         apply(0);
       });
+    // Egg in the egg: a button, not a link, so no URL shows on hover
+    one(".dead-yr").addEventListener("click", () =>
+      location.assign("mailto:sascha@bzr.dev?subject=Still%20alive%3F"),
+    );
   }
 
   const lights = [...document.querySelectorAll<HTMLElement>("[data-light]")];
