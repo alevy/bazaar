@@ -1,0 +1,425 @@
+/* /build-with-ai easter egg (../egg/home-cooked.ts): the page as an isometric
+   pixel village at night. Global, since the egg injects its markup; every
+   class starts with hc-. Loaded only when the egg opens. */
+.hc,
+.hc-fx {
+  --hc-bg: #0d1924;
+  --hc-panel: #12283a;
+  --hc-ink: #e8f0ee;
+  --hc-dim: #8fb0b6;
+  --hc-hi: #ffc867;
+  --hc-hi-2: #6fd0c4;
+  --hc-frame: #2a4a5e;
+  --hc-slot: #0a141d;
+  --hc-line: #24435a;
+  --hc-head: "Silkscreen", "Geist Mono Variable", ui-monospace, monospace;
+  --hc-body: "DotGothic16", "Geist Mono Variable", ui-monospace, monospace;
+}
+.hc-open,
+.hc-open body {
+  overflow: hidden;
+}
+.hc-fx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1001;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.hc {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--hc-bg);
+  color: var(--hc-ink);
+  font-family: var(--hc-body);
+  font-size: 18px;
+  line-height: 1.35;
+}
+.hc:focus {
+  outline: none;
+}
+.hc canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+.hc h2,
+.hc h3,
+.hc p {
+  margin: 0;
+}
+.hc h2 {
+  font-family: var(--hc-head);
+  font-weight: 700;
+  font-size: clamp(24px, 3.8vw, 42px);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--hc-ink);
+  text-wrap: balance;
+}
+.hc h2 em {
+  font-style: normal;
+  color: var(--hc-hi);
+  text-shadow: 0 0 14px rgba(255, 200, 103, 0.45);
+}
+.hc h3 {
+  font-family: var(--hc-head);
+  font-size: 16px;
+  color: var(--hc-hi);
+}
+.hc-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: max(40px, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right)) max(56px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+}
+.hc-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.hc-tag {
+  font-family: var(--hc-head);
+  font-size: 12px;
+  color: var(--hc-hi-2);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hc-sub {
+  color: var(--hc-dim);
+  max-width: 46ch;
+}
+.hc-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 32px;
+  align-items: center;
+}
+.hc-hero h2 {
+  font-size: clamp(30px, 5vw, 58px);
+}
+.hc-scene {
+  width: 100%;
+  aspect-ratio: 192 / 96;
+  border: 3px solid var(--hc-frame);
+}
+.hc-inv {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.hc-slot {
+  background: linear-gradient(180deg, #102536, var(--hc-slot));
+  border: 2px solid var(--hc-line);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.hc-slot canvas {
+  width: 60px;
+  height: 60px;
+}
+.hc-slot strong {
+  font-family: var(--hc-head);
+  font-size: 14px;
+  font-weight: 400;
+}
+.hc-slot span {
+  color: var(--hc-dim);
+  font-size: 15px;
+}
+.hc-tail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 28px;
+  align-items: end;
+}
+.hc-curve {
+  width: 100%;
+  aspect-ratio: 192 / 80;
+}
+.hc-tail ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hc-tail li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 2px dashed var(--hc-line);
+}
+.hc-tail b {
+  font-weight: 400;
+  color: var(--hc-hi);
+}
+.hc-quest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 28px;
+}
+.hc-quest li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.hc-quest i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--hc-hi);
+  margin-top: 3px;
+}
+.hc-quest li:last-child i {
+  background: var(--hc-hi);
+  box-shadow: 0 0 12px rgba(255, 200, 103, 0.6);
+}
+.hc-quest small {
+  display: block;
+  color: var(--hc-dim);
+  font-size: 15px;
+}
+/* A panel with stepped pixel corners */
+.hc-panel {
+  --n: polygon(
+    0 9px,
+    3px 9px,
+    3px 6px,
+    6px 6px,
+    6px 3px,
+    9px 3px,
+    9px 0,
+    calc(100% - 9px) 0,
+    calc(100% - 9px) 3px,
+    calc(100% - 6px) 3px,
+    calc(100% - 6px) 6px,
+    calc(100% - 3px) 6px,
+    calc(100% - 3px) 9px,
+    100% 9px,
+    100% calc(100% - 9px),
+    calc(100% - 3px) calc(100% - 9px),
+    calc(100% - 3px) calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 3px),
+    calc(100% - 9px) calc(100% - 3px),
+    calc(100% - 9px) 100%,
+    9px 100%,
+    9px calc(100% - 3px),
+    6px calc(100% - 3px),
+    6px calc(100% - 6px),
+    3px calc(100% - 6px),
+    3px calc(100% - 9px),
+    0 calc(100% - 9px)
+  );
+  background: var(--hc-frame);
+  padding: 3px;
+  clip-path: var(--n);
+}
+.hc-in {
+  background: linear-gradient(180deg, #16324a, var(--hc-panel));
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  clip-path: var(--n);
+}
+.hc-npc {
+  width: 96px;
+  height: 96px;
+}
+.hc-form {
+  min-width: 0;
+}
+.hc-say {
+  margin-bottom: 12px !important;
+}
+.hc-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hc button {
+  font: inherit;
+  color: inherit;
+}
+.hc-ideas button {
+  font-size: 15px;
+  background: var(--hc-slot);
+  border: 2px solid var(--hc-line);
+  padding: 0 10px;
+  cursor: pointer;
+}
+.hc-ideas button:hover {
+  border-color: var(--hc-hi);
+}
+.hc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+.hc-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--hc-dim);
+  font-size: 15px;
+}
+.hc-grid input {
+  font: inherit;
+  font-size: 17px;
+  color: var(--hc-ink);
+  background: var(--hc-slot);
+  border: 2px solid var(--hc-line);
+  border-radius: 0;
+  padding: 3px 8px;
+  width: 100%;
+  min-width: 0;
+}
+.hc-grid input:focus {
+  border-color: var(--hc-hi);
+  outline: none;
+}
+.hc-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-family: var(--hc-head);
+  font-size: 12px;
+  color: var(--hc-dim);
+}
+.hc-out {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 230px;
+  background: var(--hc-slot);
+  border: 2px solid var(--hc-line);
+  padding: 10px 12px;
+  font-family: var(--hc-body);
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--hc-dim);
+}
+.hc-out span {
+  color: var(--hc-hi);
+}
+.hc-copy {
+  margin-top: 12px;
+  font-family: var(--hc-head) !important;
+  font-size: 14px;
+  color: var(--hc-bg) !important;
+  background: var(--hc-hi);
+  border: 0;
+  box-shadow: 0 4px 0 #b2863a;
+  padding: 6px 18px;
+  cursor: pointer;
+}
+.hc-copy:active {
+  transform: translateY(4px);
+  box-shadow: none;
+}
+.hc-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.hc-three div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hc-three p {
+  color: var(--hc-dim);
+}
+.hc-end {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.hc-ring {
+  font-family: var(--hc-head);
+  font-size: 13px;
+  color: var(--hc-dim);
+  border-block: 3px dotted var(--hc-line);
+  padding: 8px 18px;
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hc-back {
+  color: var(--hc-dim);
+  font-size: 15px;
+}
+.hc-close {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.hc-close:hover,
+.hc-close:focus-visible {
+  color: var(--hc-hi);
+}
+.hc :focus-visible {
+  outline: 2px solid var(--hc-hi);
+  outline-offset: 2px;
+}
+@media (max-width: 860px) {
+  .hc-hero,
+  .hc-tail,
+  .hc-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hc-inv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hc-quest,
+  .hc-grid,
+  .hc-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .hc-wrap {
+    padding-inline: max(16px, env(safe-area-inset-left))
+      max(16px, env(safe-area-inset-right));
+  }
+  .hc-slot {
+    padding: 10px;
+  }
+  .hc-slot strong {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-copy:active {
+    transform: none;
+  }
+}

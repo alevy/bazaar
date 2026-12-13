@@ -1,238 +1,439 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import CopyCommand from "../components/CopyCommand.astro";
+import { IDEAS, starterPrompt } from "../starter-prompt";
 
-const grantCode = `<span class="hl-c">// "Sam can read my packing list."
-</span><span class="hl-k">await </span>bzr.permissions.<span class="hl-f">create</span>({
-  <span class="hl-p">collectionName</span>: <span class="hl-s">"packing"</span>,
-  <span class="hl-p">granteeType</span>: <span class="hl-t">GranteeType</span>.<span class="hl-t">USER</span>,
-  <span class="hl-p">granteeId</span>: samId,
-  <span class="hl-p">types</span>: [<span class="hl-t">PermissionType</span>.<span class="hl-t">READ</span>],
-})`;
+const [name, who, saves, shares] = IDEAS[0];
+const first = starterPrompt({
+  name,
+  who,
+  saves,
+  shares,
+  fw: "html",
+  pwa: false,
+});
+// The client script renders it the same way: a blank line before the app
+const firstMine = `\n${first.mine}`;
 
-const prompt = `Build this as a static site (Vite + <span class="k">[React|Vue|plain JS]</span>).
-Use Bazaar (npm: @bzr/bazaar) for login, data, files and sharing.
-- Do not add a server, an API route or another database.
-- Store each kind of thing in its own collection. It lands in the signed-in user's own database.
-- Share only with bzr.permissions.create or share links, never with "anyone" unless I ask.
-- After each change, list every permission you created and who it reaches.
-Docs: https://www.bzr.dev/docs`;
+const chips = [
+  ["Sign-in", "#eabf7d"],
+  ["Data", "#db9a59"],
+  ["Live updates", "#db9a59"],
+  ["Files", "#7fb0e0"],
+  ["Sharing", "#5fb3a8"],
+  ["Contacts", "#e48f8f"],
+  ["Orgs", "#a993e0"],
+  ["Privacy", "#6cb68a"],
+];
+
+const stops = [
+  ["Pick an AI", "chat or coding agent"],
+  ["Describe your app", "in plain words"],
+  ["Paste the prompt", "it builds the app"],
+  ["Register the app", "free account, app ID"],
+  ["Put it online", "any static host"],
+  ["Send the link", "your people sign in"],
+];
 ---
 
 <BaseLayout
   title="Build with AI"
-  description="The backend your AI can't misconfigure. Each user's data sits in their own database, private until they share it."
+  description="Describe the app, paste one prompt. Bazaar runs sign-in, data, files and sharing, so your AI only builds the app."
 >
   <div class="wrap page">
     <header class="hero">
       <div class="hero-text">
         <h1>
-          The backend your AI <span class="accent">can't misconfigure.</span>
+          Describe the app. <span class="accent">Bazaar runs the rest.</span>
         </h1>
         <p class="mut lead">
-          Coding agents ship fast and get access rules wrong. On Bazaar there's
-          no shared table to leave open: each user's data sits in their own
-          database, private until they share it. A generated bug reaches one
-          user's data, not everyone's.
+          Tell an AI what you want, paste one prompt, and get a real app with
+          sign-in, saved data and sharing. No server to run, no database to set
+          up, no bill that grows with your users.
         </p>
         <div class="row">
-          <a href="#prompt" class="btn">Copy the starter prompt</a><a
-            href="/how-it-works"
-            class="btn2">How it works</a
+          <a href="#zero" class="btn">Start from zero ↓</a><a
+            href="#builder"
+            class="btn2">Copy the starter prompt</a
           >
         </div>
         <span class="mono mut small"
-          >Works with Claude Code, Cursor and any agent that writes JavaScript</span
+          >Works with any AI that writes JavaScript: a chat assistant or a
+          coding agent.</span
         >
       </div>
       <div
-        class="blast"
+        class="flow"
         role="img"
-        aria-label="Left: one shared table with a wrong rule exposes every user's rows. Right: on Bazaar the same bug reaches only one user's database."
+        aria-label="A one-sentence request becomes your app, a static site. Bazaar sits under it with sign-in, data, live updates, files, sharing, contacts, orgs and privacy."
       >
-        <div class="card bcard">
-          <span class="mono mut tag">SHARED TABLE</span>
-          <code class="mono rule bad-rule">allow read: if true</code>
-          <div class="table">
-            {Array.from({ length: 12 }, () => <span class="w bad" />)}
-          </div>
-          <span class="bad-text">Every user exposed</span>
+        <div class="bubble">
+          <span class="who mono">YOU, TO YOUR AI</span>A chore wheel for our
+          flat of four. Everyone ticks off their own.
         </div>
-        <div class="card bcard bz">
-          <span class="mono tag gold">BAZAAR</span>
-          <code class="mono mut rule">no rules file</code>
-          <div class="stalls">
-            <div class="st hit">
-              <span class="w bad"></span><span class="w bad"></span>
-            </div>
-            <div class="st">
-              <span class="w on"></span><span class="w on"></span>
-            </div>
-            <div class="st"><span class="w on"></span></div>
-            <div class="st">
-              <span class="w on"></span><span class="w on"></span>
-            </div>
+        <span class="down mono">↓ one prompt</span>
+        <div class="appcard">
+          <span class="lbl mono">YOUR APP</span><strong>A static site</strong
+          ><span class="mut small">no server, any host</span>
+        </div>
+        <span class="down mono">↓ runs on</span>
+        <div class="st layer">
+          <span class="lbl mono">BAZAAR</span>
+          <div class="chips">
+            {
+              chips.map(([label, c], i) => (
+                <span style={`--c:${c}`}>
+                  <i style={`animation-delay:${i * 0.5}s`} />
+                  {label}
+                </span>
+              ))
+            }
           </div>
-          <span class="ok-text">One user, at most</span>
         </div>
       </div>
     </header>
 
     <section class="stack">
-      <h2 class="h2 narrow">
-        When the AI writes the backend, three things break.
+      <h2 class="h2 strike-h">
+        What your AI doesn't have to <span class="x">build</span>.
       </h2>
-      <div class="grid3">
-        <div class="card">
-          <strong class="ct">Rules missing or wide open</strong><span
-            class="mut"
-            >Row-level security left off, a test rule never removed. The app
-            works, so nobody looks.</span
-          ><span class="mono note"
-            >On Bazaar: there's no rules language. Data is private until shared.</span
+      <p class="mut lead">
+        Every line it doesn't write is a line that can't break. Bazaar already
+        does these, for every app.
+      </p>
+      <div class="tiles">
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><rect class="stall" x="62" y="14" width="44" height="36" rx="6"
+            ></rect><rect
+              class="win a-light"
+              x="78"
+              y="26"
+              width="12"
+              height="12"
+              rx="2.5"></rect><g class="a-walk"
+              ><circle class="person" cx="44" cy="28" r="4"></circle><path
+                class="person"
+                d="M38 44 q6 -12 12 0 z"></path></g
+            ></svg
+          >
+          <strong>Sign-in</strong><s>accounts, sessions, password resets</s
+          ><span class="bz mono">built in</span>
+        </div>
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><rect class="ink" x="18" y="10" width="26" height="44" rx="4"
+            ></rect><rect
+              class="ink"
+              x="76"
+              y="10"
+              width="26"
+              height="44"
+              rx="4"></rect><rect
+              class="data"
+              x="22"
+              y="20"
+              width="16"
+              height="3"
+              rx="1.5"></rect><rect
+              class="data a-row"
+              x="80"
+              y="20"
+              width="16"
+              height="3"
+              rx="1.5"></rect><rect
+              class="gold a-zip"
+              x="44"
+              y="30"
+              width="8"
+              height="4"
+              rx="2"></rect></svg
+          >
+          <strong>Live updates</strong><s>a websocket server</s><span
+            class="bz mono">realtime</span
           >
         </div>
-        <div class="card">
-          <strong class="ct">A secret key in the bundle</strong><span
-            class="mut"
-            >The admin key ends up in the browser code, and anyone can read
-            everything with it.</span
-          ><span class="mono note"
-            >On Bazaar: a static site has no secrets. The app id is public by
-            design.</span
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><rect class="stall" x="38" y="24" width="44" height="32" rx="6"
+            ></rect><g class="a-drop"
+              ><rect class="photo" x="52" y="6" width="16" height="13" rx="2"
+              ></rect><path class="hill" d="M54 17 l4 -5 l3 3 l2 -2 l3 4 z"
+              ></path></g
+            ><rect class="win" x="54" y="34" width="12" height="12" rx="2.5"
+            ></rect></svg
+          >
+          <strong>Files and photos</strong><s>a storage bucket, signed links</s
+          ><span class="bz mono">built in</span>
+        </div>
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><rect class="stall" x="10" y="16" width="40" height="32" rx="6"
+            ></rect><rect
+              class="stall"
+              x="70"
+              y="16"
+              width="40"
+              height="32"
+              rx="6"></rect><rect
+              class="lit"
+              x="24"
+              y="26"
+              width="12"
+              height="12"
+              rx="2.5"></rect><path class="a-dash" d="M36 32 L84 32"
+            ></path><rect
+              class="a-ghost"
+              x="84"
+              y="26"
+              width="12"
+              height="12"
+              rx="2.5"></rect></svg
+          >
+          <strong>Sharing</strong><s>access rules, invite flows</s><span
+            class="bz mono">one call</span
           >
         </div>
-        <div class="card">
-          <strong class="ct">Too much code to review</strong><span class="mut"
-            >Server routes, migrations, policies. You don't know what you don't
-            know.</span
-          ><span class="mono note"
-            >On Bazaar: one small SDK. Sharing is one readable call.</span
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><rect class="stall" x="38" y="12" width="44" height="40" rx="6"
+            ></rect><rect
+              class="win"
+              x="54"
+              y="24"
+              width="12"
+              height="14"
+              rx="2.5"></rect><rect
+              class="a-shut"
+              x="54.6"
+              y="24.6"
+              width="10.8"
+              height="12.8"
+              rx="2"></rect><circle class="knob" cx="60" cy="44" r="1.6"
+            ></circle></svg
           >
+          <strong>Access rules</strong><s>rules nobody reviews</s><span
+            class="bz mono">private by default</span
+          >
+        </div>
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><g opacity=".45"
+              ><rect class="dim" x="44" y="10" width="32" height="12" rx="2"
+              ></rect><rect
+                class="dim"
+                x="44"
+                y="26"
+                width="32"
+                height="12"
+                rx="2"></rect><rect
+                class="dim"
+                x="44"
+                y="42"
+                width="32"
+                height="12"
+                rx="2"></rect></g
+            ><path class="cross" d="M36 58 L84 6"></path></svg
+          >
+          <strong>A server</strong><s>deploys, patches, 3 a.m. pages</s><span
+            class="bz mono">none to run</span
+          >
+        </div>
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><path class="dim" d="M14 8 V52 H108"></path>{
+              [
+                [28, 40],
+                [44, 34],
+                [60, 28],
+                [76, 22],
+                [92, 16],
+                [104, 11],
+              ].map(([cx, cy], i) => (
+                <circle
+                  class="user"
+                  cx={cx}
+                  cy={cy}
+                  r="2.6"
+                  style={`animation-delay:${i * 0.5}s`}
+                />
+              ))
+            }<path class="zero" d="M14 49 H108"></path><text
+              class="gold-t"
+              x="18"
+              y="62">$0</text
+            ><text class="txt" x="80" y="62">users →</text></svg
+          >
+          <strong>A bill per user</strong><s
+            >costs that grow with every sign-up</s
+          ><span class="bz mono">users bring storage</span>
+        </div>
+        <div class="tile">
+          <svg class="pg" viewBox="0 0 120 64" aria-hidden="true"
+            ><rect class="stall" x="12" y="14" width="44" height="36" rx="6"
+            ></rect><g class="a-leave"
+              ><path class="doc" d="M40 22 h10 l4 4 v14 h-14 z"></path><path
+                class="fold"
+                d="M50 22 v4 h4"></path></g
+            ><circle class="person" cx="100" cy="26" r="4"></circle><path
+              class="person"
+              d="M94 42 q6 -12 12 0 z"></path><path
+              class="tick"
+              d="M92 54 l4 4 l9 -9"></path></svg
+          >
+          <strong>Privacy compliance</strong><s
+            >export and deletion requests, a list of where data lives</s
+          ><span class="bz mono">users own their data</span>
         </div>
       </div>
+      <span class="foot mono"
+        >Also built in: the database and its API, contacts and organizations.
+        Payments <span class="soon">beta</span> · hosting <span class="soon"
+          >in development</span
+        > · no server code: cron jobs and webhooks need another backend.</span
+      >
     </section>
 
-    <section class="split">
-      <div class="split-a">
-        <h2 class="h2 h2s">You can read what your agent shared.</h2>
-        <p class="mut m0">
-          Every grant is one call with four fields: what, to whom, which access,
-          which documents. Ask your agent to list them, and check each one like
-          a sentence.
-        </p>
+    <section id="zero" class="stack">
+      <div class="ask">
+        <span class="eb">NEVER BUILT AN APP?</span>
+        <h2 class="h2">Six stops from an idea to a link.</h2>
       </div>
-      <div class="split-b">
-        <pre class="code" set:html={grantCode} />
-      </div>
+      <ol class="trail">
+        {
+          stops.map(([title, hint], i) => (
+            <li>
+              <strong>
+                {i === 1 ? <a href="#builder">{title}</a> : title}
+              </strong>
+              <span class="mono">{hint}</span>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="try mut">
+        Try it first, no account: <CopyCommand command="npx @bzr/bazaar-mock" />
+      </p>
     </section>
 
-    <section id="prompt" class="prompt">
-      <div class="prompt-head">
-        <h2 class="h2 h2s narrow">Paste this before you describe your app.</h2>
+    <section id="builder" class="stack">
+      <div class="build-head">
+        <h2 class="h2 term">
+          <span class="gt" aria-hidden="true">&gt;</span>describe your app<span
+            class="caret"
+            aria-hidden="true"></span>
+        </h2>
         <span class="mono mut small"
-          >Agent docs (llms.txt), templates and an MCP server: <span class="pl"
-            >coming soon</span
+          >Agent docs (llms.txt), templates and an MCP server: <span
+            class="soon">coming soon</span
           ></span
         >
       </div>
-      <div class="pbox">
-        <div class="pbar">
-          <span class="mono mut small">prompt.md</span><button
-            type="button"
-            class="copy"
-            data-copy>Copy</button
+      <div class="builder">
+        <form class="form" autocomplete="off" data-builder>
+          <div class="ideas" aria-label="Ideas to start from">
+            {
+              IDEAS.map((idea, i) => (
+                <button type="button" data-idea={i}>
+                  {idea[0]}
+                </button>
+              ))
+            }
+          </div>
+          <label for="f-name"
+            >It's called<input
+              type="text"
+              id="f-name"
+              name="name"
+              value={name}
+            /></label
           >
+          <label for="f-who"
+            >It's for<input
+              type="text"
+              id="f-who"
+              name="who"
+              value={who}
+            /></label
+          >
+          <label for="f-saves"
+            >Each person saves<input
+              type="text"
+              id="f-saves"
+              name="saves"
+              value={saves}
+            /></label
+          >
+          <label for="f-shares"
+            >They share<input
+              type="text"
+              id="f-shares"
+              name="shares"
+              value={shares}
+            /></label
+          >
+          <div class="seg" role="radiogroup" aria-label="Built as">
+            <label
+              ><input type="radio" name="fw" value="html" checked /> Vanilla HTML</label
+            >
+            <label><input type="radio" name="fw" value="React" /> React</label>
+            <label><input type="radio" name="fw" value="Vue" /> Vue</label>
+          </div>
+          <label class="tog" for="f-pwa"
+            ><input type="checkbox" id="f-pwa" name="pwa" role="switch" /><span
+              class="sw"
+              aria-hidden="true"></span><span class="tog-t"
+              >Installable on mobile<small
+                >opens from the home screen, like an app</small
+              ></span
+            ></label
+          >
+        </form>
+        <div class="pbox">
+          <div class="pbar">
+            <button type="button" class="pname mono" tabindex="-1" data-recipe
+              >prompt.md<i class="steam" aria-hidden="true"></i></button
+            ><button type="button" class="copy" data-copy-prompt>Copy</button>
+          </div>
+          <pre
+            class="code ptext"
+            data-out>{first.base}<span class="mine">{firstMine}</span></pre>
         </div>
-        <pre class="code ptext" data-prompt set:html={prompt} />
       </div>
     </section>
 
-    <section class="split wide-gap">
-      <div class="split-a narrow-a">
-        <h2 class="h2 h2s">Safer by default isn't safe by magic.</h2>
-      </div>
-      <div class="lims">
-        <div class="lim">
-          <strong class="strong">Check the grants</strong><span class="mut f15"
-            >An "anyone can read" grant on a private collection is still a leak.
-            Bazaar limits the blast radius; it can't read your intent.</span
+    <section class="stack">
+      <h2 class="h2">
+        Safe by default.<span class="quiet">Not by magic.</span>
+      </h2>
+      <div class="grid3">
+        <div class="card">
+          <strong class="ct">Private until shared</strong><span class="mut"
+            >Data lands in the signed-in user's own database. No rules file to
+            leave open.</span
           >
         </div>
-        <div class="lim">
-          <strong class="strong">The frontend can still send data out</strong
-          ><span class="mut f15"
-            >App code runs with the user's sign-in. If your agent adds analytics
-            or a fetch to another service, data goes there.</span
+        <div class="card">
+          <strong class="ct">No secrets in the app</strong><span class="mut"
+            >A static site holds no admin key. The app ID is public by design.</span
           >
         </div>
-        <div class="lim">
-          <strong class="strong">Name Bazaar in the prompt</strong><span
-            class="mut f15"
-            >Models know Firebase and Supabase better and will reach for them.
-            App builders like Lovable, Bolt or v0 bundle their own backend.</span
-          >
-        </div>
-        <div class="lim last">
-          <strong class="strong">No server code</strong><span class="mut f15"
-            >If your idea needs cron, push or webhooks, Bazaar isn't the right
-            backend for it.</span
+        <div class="card">
+          <strong class="ct">One user, not everyone</strong><span class="mut"
+            >A generated bug reaches one person's data, not a shared table.</span
           >
         </div>
       </div>
-    </section>
-
-    <section class="box split wide-gap">
-      <div class="split-a">
-        <h2 class="h2 h2s">
-          AI features with no API bill. <span class="accent"
-            >Your users bring their own key.</span
-          >
-        </h2>
-        <p class="mut m0">
-          A static site can't hold your API key, and inference costs grow with
-          users. So let each user add their own key: it's stored in their
-          database, and their browser calls the provider they picked.
-        </p>
-        <span class="mono note"
-          >Template: <span class="pl">coming soon</span></span
-        >
-      </div>
-      <div class="steps">
-        <div class="step">
-          <span class="mono num">1</span><span
-            >User pastes their provider key once. It goes into a collection in
-            their own database, readable only by them.</span
-          >
-        </div>
-        <div class="step">
-          <span class="mono num">2</span><span
-            >The browser calls the provider directly, for providers that allow
-            browser calls.</span
-          >
-        </div>
-        <div class="step">
-          <span class="mono num">3</span><span
-            >You pay nothing per request. The user decides where their data
-            goes.</span
-          >
-        </div>
-        <div class="fits">
-          <span class="mut"
-            ><strong class="strong">Fits:</strong> developer tools and power users
-            with a provider account.</span
-          >
-          <span class="mut"
-            ><strong class="strong">Know this:</strong> the key is stored as plain
-            data. Bazaar can technically read it, it's in the user's export, and a
-            careless grant on that collection would share it.</span
-          >
-        </div>
-      </div>
+      <p class="limits mut">
+        <strong class="strong">Still on you:</strong> check every grant your AI creates;
+        an “anyone can read” grant is still a leak. And the app's own code can send
+        data out. <a href="/how-it-works">How it works →</a>
+      </p>
     </section>
 
     <section class="cta">
       <div class="cta-text">
-        <h2>Vibe-code the app, not the security.</h2>
+        <h2>Build something for your people tonight.</h2>
         <span
           >Free to build. Your users' data never lands in a table of yours.</span
         >
@@ -245,23 +446,84 @@ Docs: https://www.bzr.dev/docs`;
 </BaseLayout>
 
 <script>
-  const button = document.querySelector<HTMLButtonElement>("[data-copy]");
-  const text = document.querySelector<HTMLElement>("[data-prompt]");
-  button?.addEventListener("click", async () => {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text.innerText);
-      button.textContent = "Copied";
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      button.textContent = "Selected: press Ctrl+C";
-    }
-    setTimeout(() => (button.textContent = "Copy"), 2000);
+  import { FIELDS, IDEAS, starterPrompt, type App } from "../starter-prompt";
+
+  // The heading's strike draws itself once it scrolls into view
+  const strikeH = document.querySelector<HTMLElement>(".strike-h");
+  if (strikeH) {
+    const io = new IntersectionObserver(
+      (es) => {
+        if (!es.some((e) => e.isIntersecting)) return;
+        strikeH.classList.add("in");
+        io.disconnect();
+      },
+      { rootMargin: "0px 0px -15% 0px" },
+    );
+    io.observe(strikeH);
+  }
+
+  const form = document.querySelector<HTMLFormElement>("[data-builder]")!;
+  const out = document.querySelector<HTMLElement>("[data-out]")!;
+  const copy = document.querySelector<HTMLButtonElement>("[data-copy-prompt]")!;
+  const recipe = document.querySelector<HTMLButtonElement>("[data-recipe]")!;
+  const field = (k: string) => form.elements.namedItem(k) as HTMLInputElement;
+
+  const read = (): App => ({
+    name: field("name").value,
+    who: field("who").value,
+    saves: field("saves").value,
+    shares: field("shares").value,
+    fw: (form.querySelector<HTMLInputElement>("[name=fw]:checked")?.value ??
+      "html") as App["fw"],
+    pwa: field("pwa").checked,
   });
+
+  let plain = "";
+  const render = () => {
+    const app = read();
+    const p = starterPrompt(app);
+    plain = `${p.base}\n${p.mine}`;
+    out.textContent = p.base;
+    const mine = document.createElement("span");
+    mine.className = "mine";
+    mine.textContent = `\n${p.mine}`;
+    out.append(mine);
+    // Easter egg: ask for a recipe and the prompt becomes one
+    const warm = FIELDS.some((k) => /recipe/i.test(app[k]));
+    recipe.classList.toggle("warm", warm);
+    recipe.firstChild!.textContent = warm ? "recipe.md" : "prompt.md";
+    recipe.tabIndex = warm ? 0 : -1;
+  };
+
+  for (const b of form.querySelectorAll<HTMLButtonElement>("[data-idea]"))
+    b.addEventListener("click", () => {
+      IDEAS[Number(b.dataset.idea)].forEach(
+        (v, i) => (field(FIELDS[i]).value = v),
+      );
+      render();
+    });
+  form.addEventListener("input", render);
+  form.addEventListener("change", render);
+  form.addEventListener("submit", (e) => e.preventDefault());
+
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(plain);
+      copy.textContent = "Copied";
+    } catch {
+      getSelection()?.selectAllChildren(out);
+      copy.textContent = "Selected: press Ctrl+C";
+    }
+    setTimeout(() => (copy.textContent = "Copy"), 2000);
+  });
+
+  recipe.addEventListener("click", async () => {
+    if (!recipe.classList.contains("warm")) return;
+    const { cookIn } = await import("../egg/home-cooked");
+    cookIn(recipe, read());
+  });
+
+  render();
 </script>
 
 <style>
@@ -271,21 +533,8 @@ Docs: https://www.bzr.dev/docs`;
     flex-direction: column;
     gap: 112px;
   }
-  .h2 {
-    font-size: clamp(34px, 4.4vw, 48px);
-    line-height: 1.04;
-  }
-  .h2s {
-    font-size: clamp(32px, 8vw, 40px);
-  }
-  .narrow {
-    max-width: 760px;
-  }
   .accent {
     color: var(--bronze);
-  }
-  .gold {
-    color: var(--gold);
   }
   .strong {
     color: var(--fg-strong);
@@ -293,25 +542,23 @@ Docs: https://www.bzr.dev/docs`;
   .small {
     font-size: 13px;
   }
-  .f15 {
-    font-size: 15px;
-  }
-  .m0 {
-    margin: 0;
-  }
   .row {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
   }
-  .pl {
-    color: var(--gold);
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
   }
-  .note {
-    font-size: 13px;
-    color: var(--muted);
+  .lead {
+    margin: 0;
+    font-size: 20px;
+    max-width: 32em;
   }
 
+  /* Hero: a sentence becomes an app; Bazaar is the layer under it */
   .hero {
     display: flex;
     flex-wrap: wrap;
@@ -334,153 +581,646 @@ Docs: https://www.bzr.dev/docs`;
     letter-spacing: -0.045em;
     text-wrap: balance;
   }
-  .lead {
-    margin: 0;
-    font-size: 20px;
-    max-width: 32em;
-  }
-
-  .blast {
-    flex: 1 1 420px;
+  .flow {
+    flex: 1 1 400px;
     min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .bcard {
-    padding: 18px;
-    gap: 12px;
-  }
-  .bcard.bz {
-    border-color: var(--bronze-dim);
-  }
-  .tag {
-    font-size: 11px;
-    letter-spacing: 0.08em;
-  }
-  .rule {
-    font-size: 12px;
-    background: #1b1b1b;
-    border-radius: 6px;
-    padding: 6px 8px;
-  }
-  .bad-rule {
-    color: #e48f8f;
-    background: #2a1c1c;
-  }
-  .table {
-    border: 1.4px solid #6b6660;
-    border-radius: 10px;
-    padding: 10px;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
-  }
-  .stalls {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .bad-text {
-    font-size: 14px;
-    color: #e48f8f;
-  }
-  .ok-text {
-    font-size: 14px;
-    color: var(--fg);
-  }
-  .st {
-    border-radius: 10px;
-    box-shadow: 0 0 14px rgba(219, 154, 89, 0.14);
-    padding: 7px;
-    display: flex;
-    gap: 4px;
-  }
-  .st.hit {
-    border-color: #e48f8f;
-  }
-  .w {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-  }
-  .w.bad {
-    background: #e48f8f;
-    border-color: #e48f8f;
-  }
-  .hit {
-    animation: hit 4s ease-in-out infinite;
-  }
-  @keyframes hit {
-    0%,
-    30% {
-      box-shadow: 0 0 0 0 rgba(228, 143, 143, 0);
-    }
-    45%,
-    80% {
-      box-shadow: 0 0 0 3px rgba(228, 143, 143, 0.55);
-    }
-    100% {
-      box-shadow: 0 0 0 0 rgba(228, 143, 143, 0);
-    }
-  }
-
-  .stack {
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 10px;
   }
-  .grid3 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-    gap: 14px;
-  }
-  .ct {
+  .bubble {
+    align-self: flex-start;
+    max-width: 100%;
+    background: var(--bg-2);
+    border: 1px solid var(--line-2);
+    border-radius: 14px 14px 14px 4px;
+    padding: 12px 16px;
+    font-size: 15px;
     color: var(--fg-strong);
-    font-size: 20px;
   }
-
-  .split {
+  .who {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+  .down {
+    color: var(--bronze-dim);
+    padding-left: 18px;
+    font-size: 13px;
+  }
+  .appcard {
+    border: 1.6px solid var(--gold);
+    border-radius: 12px;
+    background: rgba(234, 191, 125, 0.06);
+    box-shadow: 0 0 16px rgba(234, 191, 125, 0.16);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .appcard strong {
+    color: var(--fg-strong);
+  }
+  .lbl {
+    font-size: 11px;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+  }
+  .layer {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 32px 48px;
-    align-items: flex-start;
+    gap: 6px;
   }
-  .split.wide-gap {
-    gap: 32px 56px;
+  .chips span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--fg);
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    padding: 2px 9px;
+    background: var(--bg-3);
   }
-  .split-a {
-    flex: 1 1 360px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+  .chips i {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--c);
+    animation: ci 6s ease-out infinite;
   }
-  .split-a.narrow-a {
-    flex-basis: 320px;
-  }
-  .split-b {
-    flex: 1 1 520px;
-    min-width: 0;
+  @keyframes ci {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    8%,
+    80% {
+      opacity: 1;
+    }
   }
 
-  .prompt {
+  /* What your AI doesn't have to build */
+  .x {
+    position: relative;
+    white-space: nowrap;
+  }
+  .x::after {
+    content: "";
+    position: absolute;
+    left: -4%;
+    right: -4%;
+    top: 52%;
+    height: 0.08em;
+    border-radius: 2px;
+    background: var(--bronze);
+    transform: rotate(-4deg);
+    transform-origin: left center;
+    animation: strike 0.7s 0.3s ease-out backwards paused;
+  }
+  .in .x::after {
+    animation-play-state: running;
+  }
+  @keyframes strike {
+    from {
+      transform: rotate(-4deg) scaleX(0);
+    }
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .tile {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 8px;
+    min-width: 0;
   }
-  .prompt-head {
+  .tile svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: var(--bg-3);
+    border-radius: 6px;
+  }
+  .tile strong {
+    color: var(--fg-strong);
+    font-size: 16px;
+  }
+  .tile s {
+    font-size: 13.5px;
+    color: var(--muted);
+    text-decoration-color: rgba(219, 154, 89, 0.6);
+  }
+  .bz {
+    font-size: 12px;
+    color: var(--gold);
+    margin-top: auto;
+  }
+  .foot {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .pg .stall {
+    fill: rgba(219, 154, 89, 0.06);
+    stroke: var(--bronze);
+    stroke-width: 1.4;
+  }
+  .pg .win {
+    fill: none;
+    stroke: rgba(234, 191, 125, 0.55);
+    stroke-width: 1.1;
+  }
+  .pg .lit,
+  .pg .gold {
+    fill: var(--gold);
+  }
+  .pg .ink {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.2;
+  }
+  .pg .dim {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 1.2;
+  }
+  .pg .person,
+  .pg .user,
+  .pg .doc {
+    fill: var(--fg);
+  }
+  .pg .data {
+    fill: var(--bronze);
+  }
+  .pg .photo {
+    fill: #7fb0e0;
+  }
+  .pg .hill {
+    fill: var(--bg-2);
+  }
+  .pg .knob {
+    fill: var(--muted);
+  }
+  .pg .a-shut {
+    fill: var(--bronze-dim);
+  }
+  .pg .cross {
+    stroke: var(--bronze);
+    stroke-width: 1.6;
+  }
+  .pg .zero {
+    stroke: var(--gold);
+    stroke-width: 1.6;
+  }
+  .pg .fold {
+    fill: none;
+    stroke: var(--bg-2);
+    stroke-width: 1;
+  }
+  .pg .tick {
+    fill: none;
+    stroke: var(--green);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .pg .a-dash {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 1.1;
+    opacity: 0.7;
+    stroke-dasharray: 3 3;
+    animation: dash 1.2s linear infinite;
+  }
+  .pg .a-ghost {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 1.2;
+    stroke-dasharray: 2.5 2;
+    animation: ghost 4.2s ease-in-out infinite;
+  }
+  .pg .txt {
+    font-family: "Geist Mono Variable", ui-monospace, monospace;
+    font-size: 8px;
+    fill: var(--muted);
+  }
+  .pg .gold-t {
+    font-family: "Geist Mono Variable", ui-monospace, monospace;
+    font-size: 9px;
+    fill: var(--gold);
+  }
+  .a-walk {
+    animation: walkin 4.8s ease-out infinite;
+  }
+  .a-light {
+    animation: lightup 4.8s ease-out infinite;
+  }
+  .a-zip {
+    animation: zip 3.2s ease-in-out infinite;
+  }
+  .a-row {
+    animation: rowin 3.2s ease-out infinite;
+    transform-box: fill-box;
+    transform-origin: left;
+  }
+  .a-drop {
+    animation: drop 3.6s ease-out infinite;
+  }
+  .a-leave {
+    animation: leave 4s ease-in-out infinite;
+  }
+  .a-shut {
+    animation: shut 4s ease-out infinite;
+    transform-box: fill-box;
+    transform-origin: top;
+  }
+  .user {
+    animation: grow 6s ease-out infinite;
+  }
+  @keyframes walkin {
+    0% {
+      transform: translateX(-34px);
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    45%,
+    100% {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+  @keyframes lightup {
+    0%,
+    42% {
+      fill: transparent;
+    }
+    50%,
+    92% {
+      fill: #eabf7d;
+    }
+    100% {
+      fill: transparent;
+    }
+  }
+  @keyframes zip {
+    0% {
+      transform: translateX(0);
+      opacity: 0;
+    }
+    10% {
+      opacity: 1;
+    }
+    60% {
+      transform: translateX(52px);
+      opacity: 1;
+    }
+    70%,
+    100% {
+      transform: translateX(52px);
+      opacity: 0;
+    }
+  }
+  @keyframes rowin {
+    0%,
+    55% {
+      transform: scaleX(0);
+    }
+    70%,
+    100% {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes drop {
+    0% {
+      transform: translateY(-26px);
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    50%,
+    85% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+  }
+  @keyframes ghost {
+    0%,
+    35% {
+      opacity: 0;
+    }
+    50%,
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes dash {
+    to {
+      stroke-dashoffset: -16;
+    }
+  }
+  @keyframes grow {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes leave {
+    0%,
+    20% {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    70% {
+      transform: translateX(44px);
+      opacity: 1;
+    }
+    85%,
+    100% {
+      transform: translateX(44px);
+      opacity: 0;
+    }
+  }
+  @keyframes shut {
+    0%,
+    30% {
+      transform: scaleY(0);
+    }
+    45%,
+    100% {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Never built an app: six stops on a path */
+  .ask {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .trail {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .trail li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 30px 12px 0 0;
+    min-width: 0;
+  }
+  .trail li::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1.4px solid var(--bronze);
+    background: var(--bg);
+    box-sizing: border-box;
+    z-index: 1;
+  }
+  .trail li::after {
+    content: "";
+    position: absolute;
+    top: 9.5px;
+    left: 14px;
+    right: 0;
+    border-top: 1.4px dashed var(--bronze-dim);
+  }
+  .trail li:last-child::after {
+    display: none;
+  }
+  .trail li:last-child::before {
+    background: var(--gold);
+    border-color: var(--gold);
+    box-shadow: 0 0 12px rgba(234, 191, 125, 0.55);
+  }
+  .trail strong {
+    color: var(--fg-strong);
+    font-size: 15.5px;
+    line-height: 1.3;
+  }
+  .trail span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .trail a {
+    color: inherit;
+    text-decoration-color: var(--bronze-dim);
+  }
+  .try {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  /* > describe your app */
+  .build-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-end;
     gap: 16px;
   }
+  .term {
+    font-family: "Geist Mono Variable", ui-monospace, monospace;
+    font-weight: 500;
+    letter-spacing: -0.045em;
+  }
+  .gt {
+    color: var(--muted);
+    margin-right: 0.35em;
+  }
+  .caret {
+    display: inline-block;
+    width: 0.5em;
+    height: 0.92em;
+    background: var(--gold);
+    vertical-align: -0.1em;
+    margin-left: 0.08em;
+    animation: blink 1.1s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  .builder {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 24px;
+  }
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .ideas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ideas button {
+    font: inherit;
+    font-size: 13px;
+    color: var(--fg);
+    background: var(--bg-2);
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    padding: 4px 12px;
+    cursor: pointer;
+  }
+  .ideas button:hover {
+    border-color: var(--bronze-dim);
+    color: var(--gold);
+  }
+  .form label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-family: "Geist Mono Variable", ui-monospace, monospace;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .form input[type="text"] {
+    font: inherit;
+    font-family: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+    font-size: 15px;
+    color: var(--fg-strong);
+    background: #111;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    padding: 9px 11px;
+    width: 100%;
+    min-width: 0;
+  }
+  .form input[type="text"]:focus {
+    border-color: var(--bronze);
+    outline: none;
+  }
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .form .seg label {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--fg);
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  .seg input {
+    accent-color: var(--bronze);
+    margin: 0;
+  }
+  .form .seg label:has(input:checked) {
+    border-color: var(--bronze);
+    color: var(--fg-strong);
+  }
+  .form .tog {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--fg-strong);
+    cursor: pointer;
+  }
+  .tog input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .sw {
+    flex: none;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--line-2);
+    position: relative;
+    transition: background 0.2s;
+  }
+  .sw::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--fg);
+    transition: transform 0.2s;
+  }
+  .tog input:checked + .sw {
+    background: var(--bronze);
+  }
+  .tog input:checked + .sw::after {
+    transform: translateX(16px);
+    background: var(--on-bronze);
+  }
+  .tog input:focus-visible + .sw {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+  .tog-t {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+  }
+  .tog-t small {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
   .pbox {
     background: #111;
     border: 1px solid var(--line);
     border-radius: 12px;
     overflow: hidden;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .pbar {
     display: flex;
@@ -489,6 +1229,40 @@ Docs: https://www.bzr.dev/docs`;
     gap: 12px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--line);
+  }
+  /* Easter egg entry: plain text until a field asks for a recipe */
+  .pname {
+    font: inherit;
+    font-size: 13px;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    padding: 0;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .pname.warm {
+    color: var(--gold);
+  }
+  .steam {
+    width: 8px;
+    height: 10px;
+    background:
+      linear-gradient(var(--gold) 0 0) 1px 6px / 2px 2px no-repeat,
+      linear-gradient(var(--gold) 0 0) 4px 2px / 2px 2px no-repeat,
+      linear-gradient(var(--gold) 0 0) 2px 0 / 2px 2px no-repeat;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .warm .steam {
+    opacity: 1;
+    animation: rise 1.4s steps(3) infinite;
+  }
+  @keyframes rise {
+    50% {
+      transform: translateY(-2px);
+    }
   }
   .copy {
     background: transparent;
@@ -508,59 +1282,36 @@ Docs: https://www.bzr.dev/docs`;
     border: 0;
     border-radius: 0;
     background: transparent;
-    font-size: 15px;
+    font-size: 13.5px;
+    max-height: 440px;
+    overflow: auto;
   }
-  .ptext :global(.k) {
+  .ptext :global(.mine) {
     color: var(--gold);
   }
 
-  .lims {
-    flex: 2 1 520px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
+  /* Safe by default */
+  .quiet {
+    display: block;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 0.62em;
+    letter-spacing: -0.02em;
+    margin-top: 0.3em;
   }
-  .lim {
-    padding: 16px 0;
-    border-top: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .lim.last {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .box {
-    background: var(--bg-2);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 48px;
-  }
-  .steps {
-    flex: 1 1 420px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .step {
-    display: flex;
+  .grid3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
     gap: 14px;
-    align-items: flex-start;
   }
-  .num {
-    color: var(--gold);
-    font-size: 14px;
-    padding-top: 2px;
+  .ct {
+    color: var(--fg-strong);
+    font-size: 18px;
   }
-  .fits {
-    border-top: 1px solid var(--line);
-    padding-top: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+  .limits {
+    margin: 0;
     font-size: 15px;
+    max-width: 70ch;
   }
 
   .cta {
@@ -600,10 +1351,68 @@ Docs: https://www.bzr.dev/docs`;
     color: var(--gold);
   }
 
+  @media (max-width: 960px) {
+    .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .trail {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: 24px;
+    }
+    .trail li:nth-child(3)::after {
+      display: none;
+    }
+    .builder {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 620px) {
+    .tiles {
+      gap: 10px;
+    }
+    .tile {
+      padding: 12px;
+    }
+    .tile strong {
+      font-size: 15px;
+    }
+    .trail {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0;
+    }
+    .trail li {
+      padding: 0 0 18px 30px;
+    }
+    .trail li::after,
+    .trail li:nth-child(3)::after {
+      display: block;
+      top: 17px;
+      bottom: -3px;
+      left: 6.3px;
+      right: auto;
+      border-top: 0;
+      border-left: 1.4px dashed var(--bronze-dim);
+    }
+    .trail li:last-child::after {
+      display: none;
+    }
+  }
   @media (max-width: 480px) {
-    .box,
     .cta {
       padding: 32px 20px;
+    }
+  }
+  @media (max-width: 340px) {
+    .tiles {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page *,
+    .page *::before,
+    .page *::after {
+      animation: none !important;
+      transition: none !important;
     }
   }
 </style>

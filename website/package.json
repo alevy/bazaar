@@ -23,6 +23,8 @@
     "@bzr/brand": "workspace:*",
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource/dotgothic16": "5.3.1",
+    "@fontsource/silkscreen": "5.3.0",
     "astro": "^7.4.13",
     "sharp": "^0.35.5",
     "typescript": "^6.0.3"
