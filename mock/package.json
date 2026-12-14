@@ -1,19 +1,10 @@
 {
   "name": "@bzr/bazaar-mock",
   "version": "1.6.0",
-  "description": "Mock server to locally test Bazaar apps",
-  "main": "dist/mock.js",
+  "description": "Mock Bazaar server, bundled into @bzr/bazaar-cli (bzr mock)",
+  "private": true,
   "type": "module",
-  "bin": {
-    "bzr": "dist/mock.js"
-  },
-  "files": [
-    "dist"
-  ],
   "scripts": {
-    "build": "rollup -c",
-    "prepack": "node ./scripts/omit-private-server.mjs remove",
-    "postpack": "node ./scripts/omit-private-server.mjs restore",
     "dev": "NODE_ENV=development DEBUG=bazaar:* node src/mock.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test",
@@ -27,9 +18,6 @@
     "type": "git",
     "url": "https://github.com/bzr-sys/bazaar.git",
     "directory": "mock"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "dependencies": {
     "@node-oauth/oauth2-server": "^5.3.1",
@@ -52,15 +40,11 @@
   },
   "devDependencies": {
     "@bzr/bazaar-server": "workspace:*",
-    "@rollup/plugin-json": "^6.1.0",
-    "@rollup/plugin-node-resolve": "^16.0.3",
     "@types/express": "^5.0.6",
     "@types/minimist": "^1.2.5",
     "@types/node": "^25.9.12",
     "eslint": "^10.15.0",
     "prettier": "^3.10.1",
-    "rollup": "^4.68.8",
-    "rollup-plugin-esbuild": "^6.2.1",
     "socket.io-client": "^4.8.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",

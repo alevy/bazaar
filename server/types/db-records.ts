@@ -284,6 +284,36 @@ export interface SessionRecord {
   created?: Date;
 }
 
+/**
+ * What a user let a tool (the CLI; later MCP clients) do: scopes, until
+ * when. Holds the hashes of its current tokens, never the tokens. Created
+ * pending on consent (code only); the code exchange gives it its tokens.
+ */
+export interface ToolGrantRecord {
+  id: string;
+  userId: string;
+  /** A built-in tool client (`toolClients` in `server/tools/index.ts`) */
+  clientId: string;
+  scopes: string[];
+  /** What the tokens are for (RFC 8707 `resource`); the server's URL */
+  resource?: string;
+  /** Pending: the code's hash, PKCE challenge and redirect URI */
+  codeHash?: string;
+  codeChallenge?: string;
+  redirectUri?: string;
+  accessTokenHash?: string;
+  accessTokenExpiresAt?: Date;
+  refreshTokenHash?: string;
+  refreshTokenExpiresAt?: Date;
+  /** The refresh token before the last rotation: seen again = leaked */
+  previousRefreshTokenHash?: string;
+  /** Pending: the code's expiry. Then: the grant's, however often refreshed */
+  expiresAt: Date;
+  createdAt: Date;
+  lastUsedAt?: Date;
+  lastUsedIp?: string;
+}
+
 // ---------------------------------------------------------------------------
 // Tables (schema-defined structured data)
 // ---------------------------------------------------------------------------

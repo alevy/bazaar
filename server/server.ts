@@ -15,6 +15,8 @@ import { connectionRequestRouter } from "./routes/connection_requests.ts";
 import { appRouter } from "./routes/apps.ts";
 import { databaseRouter } from "./routes/databases.ts";
 import { sessionRouter } from "./routes/sessions.ts";
+import { toolRouter } from "./routes/tools.ts";
+import { toolAuthServerMetadata } from "./controllers/tools.ts";
 import { appAuthorizationRouter } from "./routes/app_authorizations.ts";
 import { loginRouter } from "./routes/login.ts";
 import { workosAuthRouter } from "./routes/workos-auth.ts";
@@ -156,6 +158,12 @@ export const server = function (config: ServerConfig): http.Server {
   // A deployment's own routes
   config.extensions?.root?.(app);
 
+  // RFC 8414: where tools get a grant (controllers/tools.ts)
+  app.get(
+    "/.well-known/oauth-authorization-server",
+    toolAuthServerMetadata(config),
+  );
+
   app.use(
     history({
       rewrites: [
@@ -186,6 +194,7 @@ export const server = function (config: ServerConfig): http.Server {
   api.use("/apps", appRouter(config));
   api.use("/databases", databaseRouter(config));
   api.use("/sessions", sessionRouter(config));
+  api.use("/tools", toolRouter(config));
   api.use("/app_authorizations", appAuthorizationRouter(config));
   api.use("/links", linkRouter(config)); // Handle links
   api.use("/oauth2", oauth2Router(config, oauth2Server));

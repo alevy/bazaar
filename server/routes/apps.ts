@@ -27,12 +27,15 @@ const iconUpload = multer({
 
 export const appRouter = (config: ServerConfig): express.Router => {
   const router = express.Router();
+  // What tool tokens may do with apps; the rest below refuses them
+  const read = authenticate(config, { tool: "apps:read" });
+  const write = authenticate(config, { tool: "apps:write" });
+  router.get("/", read, listApps(config));
+  router.post("/", write, createApp(config));
+  router.get("/:appId", read, getApp(config));
+  router.put("/:appId", write, updateApp(config));
+  router.delete("/:appId", write, deleteApp(config));
   router.use(authenticate(config));
-  router.get("/", listApps(config));
-  router.post("/", createApp(config));
-  router.get("/:appId", getApp(config));
-  router.put("/:appId", updateApp(config));
-  router.delete("/:appId", deleteApp(config));
   router.get("/:appId/transfer", listAppTransferTargets(config));
   router.post("/:appId/transfer", transferApp(config));
   router.put("/:appId/listing", updateListing(config));

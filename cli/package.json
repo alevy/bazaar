@@ -1,0 +1,68 @@
+{
+  "name": "@bzr/bazaar-cli",
+  "version": "0.1.0",
+  "description": "bzr: Bazaar from the terminal",
+  "type": "module",
+  "bin": {
+    "bzr": "dist/bzr.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rollup -c",
+    "prepack": "node ./scripts/omit-private.mjs remove",
+    "postpack": "node ./scripts/omit-private.mjs restore",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "format": "prettier --write src/ test/",
+    "format:check": "prettier --check src/ test/",
+    "test": "vitest run"
+  },
+  "author": "bazaar",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bzr-sys/bazaar.git",
+    "directory": "cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@node-oauth/oauth2-server": "^5.3.1",
+    "@workos-inc/node": "^9.3.1",
+    "async-mutex": "^0.5.0",
+    "connect-history-api-fallback": "^2.0.0",
+    "cors": "^2.8.6",
+    "debug": "^4.4.3",
+    "express": "^5.3.0",
+    "joi": "^18.3.2",
+    "jsonwebtoken": "^9.0.3",
+    "lodash": "^4.18.1",
+    "minimist": "^1.2.8",
+    "multer": "^2.5.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "prom-client": "^15.1.3",
+    "socket.io": "^4.8.4",
+    "uuidv7": "^1.2.1"
+  },
+  "devDependencies": {
+    "@bzr/bazaar-mock": "workspace:*",
+    "@bzr/bazaar-server": "workspace:*",
+    "@rollup/plugin-json": "^6.1.0",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@types/node": "^25.9.12",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "rollup": "^4.68.8",
+    "rollup-plugin-esbuild": "^6.2.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

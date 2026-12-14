@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BaseCard from "@/components/BaseCard.vue";
+import ConnectedTools from "@/components/ConnectedTools.vue";
 import ProfileLink from "@/components/ProfileLink.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useStateStore } from "@/stores/state";
@@ -124,10 +125,13 @@ async function logoutEverywhere() {
         :key="i"
       />
 
+      <ConnectedTools />
+
       <BaseCard title="Logins" heading-level="h2">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <p class="text-sm opacity-80">
-            Log out on every device, this one included.
+            Log out on every device, this one included, and end every connected
+            tool.
           </p>
           <button
             class="btn btn-sm"

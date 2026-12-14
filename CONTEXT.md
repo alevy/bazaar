@@ -30,6 +30,7 @@ Backend-as-a-service for single-page apps: auth, realtime NoSQL and SQL DBs, per
 | **Product** | An item sold through an app. Can be one-time or recurring (day/week/month/year). The deployment's market decides who may sell (`Market.sellRefusal`). |
 | **Product group** | Free-text `group` label on a product. Products of the same seller, app and group are alternatives (e.g. tiers): a buyer can hold one active subscription per group and switches between them instead of subscribing twice. Unrelated to user **Group**s. |
 | **Purchase** | A transaction record — either single (one-time) or subscription (recurring). |
+| **Tool grant** | What a user let a tool (the `bzr` CLI) do with their account: scopes (`apps:read`, `apps:write`), until when. Its tokens (`bzr_at_…`) reach only the REST routes that name one of its scopes. Listed and ended under Account → Connected tools. Not an app login: apps get OAuth2 sessions. |
 | **Granted Permission** | A record in the bazaar system DB tracking that a permission was granted to a user/team. Acts as a lookup index — the actual access control record lives in the app DB's `_permissions`. |
 
 ## Admin vs Member

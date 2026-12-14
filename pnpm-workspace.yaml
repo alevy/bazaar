@@ -3,6 +3,7 @@ packages:
   - "sdk"
   - "server"
   - "mock"
+  - "cli"
   - "frontend"
   - "brand"
   - "website"

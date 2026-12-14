@@ -15,6 +15,12 @@ import type { Socket } from "socket.io";
 import type OAuth2Server from "@node-oauth/oauth2-server";
 import { isProfileComplete } from "../utils/profile.ts";
 import {
+  hashSecret,
+  isToolToken,
+  type identity,
+  type ToolScope,
+} from "../tools/index.ts";
+import {
   getProfileStatus,
   profileIncompleteBody,
   profileIncompleteSocketError,
@@ -59,7 +65,18 @@ export type AuthenticateOptions = {
    * to finish their own profile set this (see profile-gate.ts).
    */
   allowIncompleteProfile?: boolean;
+  /**
+   * Let tool tokens (tools/index.ts) through when they hold this scope;
+   * `identity`: any tool token. Unset: the route refuses tool tokens.
+   */
+  tool?: ToolScope | typeof identity;
 };
+
+export const toolRefusedMessage = "This route does not take tool tokens";
+export const toolTokenInvalidMessage = "Tool token invalid or expired";
+
+/** Write a grant's last use at most this often */
+const LAST_USED_MS = 60_000;
 
 export const loggedOutMessage = "Logged out. Log in again.";
 
@@ -80,6 +97,14 @@ export const authenticate = function (
         req.headers.authorization !== ""
       ) {
         const parts = req.headers.authorization.split(" ");
+        if (
+          parts.length === 2 &&
+          parts[0] === "Bearer" &&
+          isToolToken(parts[1]!)
+        ) {
+          await authenticateTool(parts[1]!, options, stores, req, res, next);
+          return;
+        }
         if (parts.length === 2 && parts[0] === "Bearer") {
           try {
             const payload = verify(parts[1]!);
@@ -118,6 +143,71 @@ export const authenticate = function (
     return res.status(401).json({ message: "Cannot find JWT in header" });
   };
 };
+
+/** A tool token: its grant's user, if the route takes it and its scopes do */
+async function authenticateTool(
+  token: string,
+  options: AuthenticateOptions,
+  stores: BazaarStores,
+  req: ExpressRequest,
+  res: ExpressResponse,
+  next: NextFunction,
+): Promise<void> {
+  if (options.tool == null) {
+    res.status(403).json({ message: toolRefusedMessage });
+    return;
+  }
+  const found = await stores.toolGrants.byHash(
+    "accessTokenHash",
+    hashSecret(token),
+  );
+  if (!found.success) {
+    res.status(500).json({ message: found.error.message });
+    return;
+  }
+  const grant = found.value;
+  const now = Date.now();
+  if (
+    grant == null ||
+    grant.accessTokenExpiresAt == null ||
+    new Date(grant.accessTokenExpiresAt).getTime() <= now
+  ) {
+    res.status(401).json({ message: toolTokenInvalidMessage });
+    return;
+  }
+  if (options.tool !== "identity" && !grant.scopes.includes(options.tool)) {
+    res
+      .status(403)
+      .json({ message: `This tool token lacks the ${options.tool} scope` });
+    return;
+  }
+  const userResult = await stores.users.account(grant.userId);
+  if (!userResult.success || !userResult.value) {
+    res.status(401).json({ message: "User does not exist" });
+    return;
+  }
+  if (
+    options.allowIncompleteProfile !== true &&
+    !isProfileComplete(userResult.value)
+  ) {
+    res.status(403).json(profileIncompleteBody);
+    return;
+  }
+  if (
+    grant.lastUsedAt == null ||
+    now - new Date(grant.lastUsedAt).getTime() >= LAST_USED_MS
+  ) {
+    void stores.toolGrants.update({
+      id: grant.id,
+      userId: grant.userId,
+      lastUsedAt: new Date(now),
+      lastUsedIp: req.ip,
+    });
+  }
+  req["user"] = grant.userId;
+  req["tokenId"] = grant.id;
+  next();
+}
 
 /*
  * Socket.IO middleware

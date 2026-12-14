@@ -16,6 +16,21 @@
     "test": {
       "dependsOn": ["build"]
     },
+    "@bzr/bazaar-server#test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/API_INVARIANTS.md",
+        "$TURBO_ROOT$/frontend/src/**",
+        "$TURBO_ROOT$/sdk/src/**",
+        "$TURBO_ROOT$/sdk/test/**",
+        "$TURBO_ROOT$/types/src/**",
+        "$TURBO_ROOT$/mock/src/**",
+        "$TURBO_ROOT$/mock/test/**",
+        "$TURBO_ROOT$/cli/src/**",
+        "$TURBO_ROOT$/cli/test/**"
+      ]
+    },
     "test:coverage": {
       "dependsOn": ["build"]
     },

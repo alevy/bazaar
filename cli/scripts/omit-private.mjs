@@ -1,5 +1,5 @@
-// pnpm rewrites workspace:* into the packed manifest. @bzr/bazaar-server is
-// private (bundled), so drop it before pack and put the original package.json back after.
+// pnpm rewrites workspace:* into the packed manifest. The mock and the server
+// are private (bundled), so drop them before pack and put the original package.json back after.
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,7 @@ if (mode === "remove") {
     "devDependencies",
     "optionalDependencies",
   ]) {
-    for (const name of ["@bzr/bazaar-server"]) {
+    for (const name of ["@bzr/bazaar-mock", "@bzr/bazaar-server"]) {
       if (pkg[field]?.[name] != null) delete pkg[field][name];
     }
   }
@@ -30,6 +30,6 @@ if (mode === "remove") {
   writeFileSync(pkgPath, readFileSync(backupPath));
   unlinkSync(backupPath);
 } else {
-  console.error("usage: omit-private-server.mjs remove|restore");
+  console.error("usage: omit-private.mjs remove|restore");
   process.exit(1);
 }

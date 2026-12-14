@@ -31,6 +31,7 @@ import type {
   PurchaseRecord,
   AppAuthRecord,
   SessionRecord,
+  ToolGrantRecord,
   ApiUsageRecord,
   BytesServedRecord,
   SentEmailRecord,
@@ -167,6 +168,7 @@ const grants = owned<GrantedPermissionRecord, "granteeId">(
 );
 const appAuths = owned<AppAuthRecord, "userId">("appAuths", "userId");
 const sessions = owned<SessionRecord, "userId">("sessions", "userId");
+const toolGrants = owned<ToolGrantRecord, "userId">("toolGrants", "userId");
 const links = owned<LinkRecord, "ownerId">("links", "ownerId");
 const domains = owned<DomainRecord, "orgId">("domains", "orgId");
 const apiUsage = owned<ApiUsageRecord, "userId">("apiUsage", "userId");
@@ -406,6 +408,26 @@ const defs = {
     insert: sessions.insert,
     delete: sessions.delete,
     deleteOf: sessions.deleteOf,
+  },
+  toolGrants: {
+    getById: toolGrants.getById,
+    of: toolGrants.of,
+    /** The grant a token or code hash belongs to. Grants stay in their user's home */
+    byHash: found(
+      async (
+        ctx,
+        field:
+          | "codeHash"
+          | "accessTokenHash"
+          | "refreshTokenHash"
+          | "previousRefreshTokenHash",
+        hash: string,
+      ) => first(ctx.local.toolGrants.getAll({ filter: { [field]: hash } })),
+    ),
+    insert: toolGrants.insert,
+    update: toolGrants.update,
+    delete: toolGrants.delete,
+    deleteOf: toolGrants.deleteOf,
   },
   links: {
     getById: links.getById,

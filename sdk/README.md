@@ -31,7 +31,7 @@ const bzr = new BazaarApp({
 
 ## Environments
 
-The option `bazaarUri` will default to `https://cloud.bzr.dev` unless `NODE_ENV=development`. In a dev environment, it defaults to `http://localhost:3377`, the location of the [mock Bazaar server](https://www.npmjs.com/package/@bzr/bazaar-mock).
+The option `bazaarUri` will default to `https://cloud.bzr.dev` unless `NODE_ENV=development`. In a dev environment, it defaults to `http://localhost:3377`, the location of the mock Bazaar server (`npx @bzr/bazaar-cli mock`, [`@bzr/bazaar-cli`](https://www.npmjs.com/package/@bzr/bazaar-cli)).
 
 ## Next.js Caveats
 

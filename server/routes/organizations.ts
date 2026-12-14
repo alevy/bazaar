@@ -20,8 +20,13 @@ import { domainRouter } from "./domains.ts";
 
 export const organizationRouter = (config: ServerConfig): express.Router => {
   const router = express.Router();
+  // Tools that read apps may read which orgs the user can create apps under
+  router.get(
+    "/",
+    authenticate(config, { tool: "apps:read" }),
+    getMyOrgs(config),
+  );
   router.use(authenticate(config));
-  router.get("/", getMyOrgs(config));
   router.post("/", createOrg(config));
   router.post("/find", findOrg(config));
   // Everything about one org

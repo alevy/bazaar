@@ -3,6 +3,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: string;
+      /** The tool grant whose token authenticated the request */
+      tokenId?: string;
     }
   }
 }

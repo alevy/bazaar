@@ -11,7 +11,7 @@ setMarket(mockMarket);
 await runMock({
   version: pkg.version,
   help: [
-    "npx @bzr/bazaar-mock [options]",
+    "bzr mock [options]",
     " -i app ID. Default 'test'.",
     " -u app URL. Default 'http://localhost:8080'.",
     " -r redirect URI. Can be given several times. Default: the app URL.",
@@ -20,7 +20,7 @@ await runMock({
     " -p port. Default 3377.",
     " -c config file: users and their limits, products, purchases (see README).",
     " -h show this help",
-    "Example: npx @bzr/bazaar-mock -i my_app -u http://localhost:8080 -c bazaar.mock.json",
+    "Example: bzr mock -i my_app -u http://localhost:8080 -c bazaar.mock.json",
   ],
   configure: async (config, stores, args) => {
     config.extensions = mockMarketExtensions(config);

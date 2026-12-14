@@ -200,7 +200,8 @@ export const updateMyself = createRestHandler(
 
 /**
  * Log out everywhere: every login JWT issued so far stops working, this
- * one included (middleware/auth.ts compares `tokenVersion`).
+ * one included (middleware/auth.ts compares `tokenVersion`), and every tool
+ * grant ends.
  */
 export const logoutEverywhere = createRestHandler(
   {},
@@ -216,6 +217,9 @@ export const logoutEverywhere = createRestHandler(
       tokenVersion: (user.tokenVersion ?? 0) + 1,
     });
     if (sendResult(res, update) === null) return;
+    if (sendResult(res, await stores.toolGrants.deleteOf(userId)) === null) {
+      return;
+    }
     res.status(204).end();
   },
 );

@@ -101,6 +101,18 @@ REST API only. No Socket.IO endpoints.
 | `GET` | `/app_authorizations/` | JWT | List apps the user has authorized |
 | `DELETE` | `/app_authorizations/:id` | JWT | Revoke an app authorization |
 
+**Tool grants** (OAuth 2.1 for tools such as the CLI, `server/controllers/tools.ts`):
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/.well-known/oauth-authorization-server` (root, not `/api/v1`) | None | RFC 8414 metadata: the dashboard's `/connect` page is the authorization endpoint |
+| `GET` | `/tools/clients/:clientId?redirect_uri=` | None | The client's name, if it may receive codes at `redirect_uri` (the consent page asks) |
+| `POST` | `/tools/authorize` | JWT | The consent page's answer: a pending grant and `{ redirectURL }` with `code`, `state` and `iss` (this server, RFC 9207), or `error=access_denied` with `deny: true` |
+| `POST` | `/tools/token` | None (code + PKCE verifier, or refresh token) | `authorization_code` and `refresh_token` grants; RFC 6749 answers and errors |
+| `POST` | `/tools/revoke` | None (the token) | RFC 7009: ends the grant of an access or refresh token; always 200 |
+| `GET` | `/tools/grants` | JWT | The user's grants in use (no hashes) |
+| `DELETE` | `/tools/grants/:grantId` | JWT | End a grant; another user's: 404 "Grant does not exist" |
+
 ### Constraints
 
 - A dashboard JWT carries the user's `tokenVersion` (`ver`; none counts as 0). `POST /users/logout-everywhere` raises it, and a JWT with another version answers 401 `{ message: "Logged out. Log in again." }`. Checked on the user record `authenticate` already reads: no extra lookup. App tokens are separate (revoke the app authorization). There is no WorkOS unlink.
@@ -137,6 +149,10 @@ A profile is complete when the user has a non-empty handle and name (`isProfileC
 - The dashboard sends a refused user to `/onboarding` (router `profileGuard`, and the HTTP interceptor on a 403 with `type: 31`) and resumes the page afterwards.
 - User CANNOT see or revoke other users' authorizations
 - Revoking an authorization or deleting a session closes its open sockets (a deployment hears of it through `onRevoked`, to close them elsewhere too; those that stay close when they reconnect, when the token no longer works; `DELETE /sessions/:id` closes that token's only). A socket also closes when its token expires. They come back refused: `access token is invalid` or `access token has expired`
+- Tool tokens (`bzr_at_…`) reach only routes mounted with `authenticate(config, { tool })`: `GET /users/` for any (`identity`), `GET /organizations/`, `GET /apps`, `GET /apps/:id` with `apps:read`, `POST /apps`, `PUT /apps/:id`, `DELETE /apps/:id` with `apps:write`. Every other route: 403 "This route does not take tool tokens"; a missing scope: 403 "This tool token lacks the <scope> scope"; an unknown or expired token: 401 "Tool token invalid or expired". Socket.IO and SDK REST don't take them. A tool can't set `feePercent` (403 "Tool tokens can't set feePercent"), nor get, list or end grants
+- Tool clients are built in (`toolClients`, `server/tools/index.ts`): `bzr-cli`, which receives codes only at loopback `http://127.0.0.1|localhost|[::1]:<any port>/<any path>` (RFC 8252). An unknown client or another redirect URI: 400, never a redirect. PKCE S256 only; scopes `apps:read`, `apps:write`; `resource`, when given, must be the server's URL
+- A code lasts 60 s and works once, with its verifier and exact `redirect_uri`. Access tokens last 1 h. A refresh rotates both tokens; an unused refresh token dies after 30 days, and a grant after 90 days however often refreshed. An earlier refresh token used again ends the grant (a copy leaked). Only SHA-256 hashes of codes and tokens are stored (`tool_grants`)
+- `POST /users/logout-everywhere` ends every tool grant too. Audit rows of tool requests carry `metadata.toolGrantId`
 - `GET /app_authorizations/` omits `authorizationCode`, `codeChallenge`, and `codeChallengeMethod`. It includes the app's `appIconUrl` (listing icon, listed or not; icons are public) and `lastUsedAt`: the user's latest API call through the app, from their own `api_usage` (`lastAt`; rows from before it count from the start of their month), absent without calls
 
 ### Socket refusals

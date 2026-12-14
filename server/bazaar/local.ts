@@ -21,6 +21,7 @@ import type {
   PurchaseRecord,
   AppAuthRecord,
   SessionRecord,
+  ToolGrantRecord,
   ApiUsageRecord,
   BytesServedRecord,
   SentEmailRecord,
@@ -40,6 +41,7 @@ export interface LocalStores {
   apps: FullStore<App>;
   appAuths: FullStore<AppAuthRecord>;
   sessions: FullStore<SessionRecord>;
+  toolGrants: FullStore<ToolGrantRecord>;
   links: FullStore<LinkRecord>;
   notifications: FullStore<NotificationRecord>;
   products: FullStore<ProductRecord>;
@@ -92,6 +94,7 @@ export function createLocalStores(
     apps: t(n.apps),
     appAuths: t(n.app_authorizations),
     sessions: t(n.sessions),
+    toolGrants: t(n.tool_grants),
     links: t(n.links),
     notifications: t(n.notifications),
     products: t(n.products),

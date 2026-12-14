@@ -1,4 +1,4 @@
-/** The public mock, started as `npx bzr` would be: its market and its config file */
+/** The public mock, started as `bzr mock` would be: its market and its config file */
 import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { io, type Socket } from "socket.io-client";

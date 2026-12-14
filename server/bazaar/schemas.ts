@@ -23,6 +23,7 @@ import type {
   PurchaseRecord,
   AppAuthRecord,
   SessionRecord,
+  ToolGrantRecord,
   ApiUsageRecord,
   BytesServedRecord,
   SentEmailRecord,
@@ -221,6 +222,24 @@ export const bazaarTableSchemas: Record<string, ColumnDef[]> = {
     userIp: opt("string"),
     created: opt("datetime"),
   }),
+  [n.tool_grants]: columns<ToolGrantRecord>({
+    userId: req("string"),
+    clientId: req("string"),
+    scopes: req("json"),
+    resource: opt("string"),
+    codeHash: opt("string"),
+    codeChallenge: opt("string"),
+    redirectUri: opt("string"),
+    accessTokenHash: opt("string"),
+    accessTokenExpiresAt: opt("datetime"),
+    refreshTokenHash: opt("string"),
+    refreshTokenExpiresAt: opt("datetime"),
+    previousRefreshTokenHash: opt("string"),
+    expiresAt: req("datetime"),
+    createdAt: req("datetime"),
+    lastUsedAt: opt("datetime"),
+    lastUsedIp: opt("string"),
+  }),
 };
 
 export interface IndexSpec {
@@ -297,6 +316,13 @@ export const bazaarTableIndices: Record<string, IndexSpec[]> = {
     { name: "refreshToken", columns: ["refreshToken"] },
     { name: "session", columns: ["appId", "userId"] },
     { name: "userId", columns: ["userId"] },
+  ],
+  [n.tool_grants]: [
+    { name: "userId", columns: ["userId"] },
+    { name: "codeHash", columns: ["codeHash"] },
+    { name: "accessTokenHash", columns: ["accessTokenHash"] },
+    { name: "refreshTokenHash", columns: ["refreshTokenHash"] },
+    { name: "previousRefreshTokenHash", columns: ["previousRefreshTokenHash"] },
   ],
 };
 

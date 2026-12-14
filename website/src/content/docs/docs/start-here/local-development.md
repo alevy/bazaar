@@ -5,7 +5,7 @@ title: Local Development
 To test your Bazaar app locally, run the mock:
 
 ```bash
-npx @bzr/bazaar-mock
+npx @bzr/bazaar-cli mock
 ```
 
 This will launch a mock Bazaar server on port 3377. It will also create an app with ID "test" that is expected to run on http://localhost:8080.
@@ -13,7 +13,7 @@ This will launch a mock Bazaar server on port 3377. It will also create an app w
 You can change these defaults with the following options.
 
 ```
-npx @bzr/bazaar-mock [options]
+npx @bzr/bazaar-cli mock [options]
   -i specify app ID. It is optional and defaults to 'test'.
   -u specify app URL. It is optional and defaults to 'http://localhost:8080'.
   -r specify redirect URI. Can be specified multiple times. It is optional and defaults to app URL.
@@ -22,14 +22,14 @@ npx @bzr/bazaar-mock [options]
   -p specify port. Default is 3377.
   -c config file: users and their limits, products, purchases.
   -h show this help
-Example: npx @bzr/bazaar-mock -i my_app -u http://localhost:8080 -r http://localhost:8080 -r http://localhost:8081
+Example: npx @bzr/bazaar-cli mock -i my_app -u http://localhost:8080 -r http://localhost:8080 -r http://localhost:8081
 ```
 
 The mock server is close in functionality with the real server. You can log in on http://localhost:3377 with any email, no code required. New accounts choose a handle and name first. This gives you access to your mock Bazaar dashboard, where you can also add more apps. Log in as the app owner (`owner@example.com` by default) to manage the test app. Data is kept in memory and only exists as long as the mock server is running. Uploaded files are written to `.db/blobs/` in the directory you start the mock from.
 
 ## Payments and limits
 
-Payments work without money: anyone can create products, and the purchase popup buys at once (Buy, Switch, Cancel). Nobody has limits, unless a config file gives them (`-c bazaar.mock.json`): users made at start with a storage limit, a monthly API call limit or no email, orgs with their admins, members and storage limit, plus products and purchases. The format is in the [mock's README](https://www.npmjs.com/package/@bzr/bazaar-mock).
+Payments work without money: anyone can create products, and the purchase popup buys at once (Buy, Switch, Cancel). Nobody has limits, unless a config file gives them (`-c bazaar.mock.json`): users made at start with a storage limit, a monthly API call limit or no email, orgs with their admins, members and storage limit, plus products and purchases. The format is in the [CLI's README](https://www.npmjs.com/package/@bzr/bazaar-cli).
 
 ## Connect your app to the mock server
 

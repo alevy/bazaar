@@ -18,6 +18,7 @@ import OrgView from "../views/OrgView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
 import AuthCallbackView from "@/views/AuthCallbackView.vue";
 import OnboardingView from "@/views/OnboardingView.vue";
+import ConnectView from "@/views/ConnectView.vue";
 import { profileGuard } from "./profile-guard";
 import { isLoggedIn } from "@/utils/token";
 
@@ -26,6 +27,8 @@ export const AUTH_CALLBACK_PATH = "/auth/callback";
 export const ONBOARDING_PATH = "/onboarding";
 export const DEVELOPERS_PATH = "/developers";
 export const OAUTH2_PATH = "/oauth2";
+/** Tools (the CLI) ask for a grant here (server/controllers/tools.ts) */
+export const CONNECT_PATH = "/connect";
 export const LINK_PATH = "/l";
 export const MODAL_PATH = "/m";
 
@@ -53,6 +56,11 @@ const routes: Array<RouteRecordRaw> = [
     name: "oauth2Login",
     component: OAuth2LoginView,
     meta: { requiresAuth: false },
+  },
+  {
+    path: CONNECT_PATH,
+    name: "connect",
+    component: ConnectView,
   },
   {
     path: `${LINK_PATH}/:linkId`,

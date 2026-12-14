@@ -1,11 +1,10 @@
-name: Publish Mock to NPM
+name: Publish CLI to NPM
 
 # Trusted publishing: id-token: write. NPM_TOKEN is the fallback (NODE_AUTH_TOKEN).
 # Do not add a 2FA-bypass automation token. An empty token is removed so it does
-# not override OIDC. Mock is separate from publish-sdk.yml because it is not
-# part of the SDK version and its bundle includes the (unpublished) server.
-# prepack strips @bzr/bazaar-server from the published manifest.
-# ignore-scripts is true in .npmrc, so pack turns scripts back on.
+# not override OIDC. The bundle includes the mock and the (unpublished) server;
+# prepack strips them from the published manifest. ignore-scripts is true in
+# .npmrc, so pack turns scripts back on.
 #
 # pnpm 10 prefers a static _authToken over OIDC. Pack with pnpm (so prepack runs)
 # and upload with npm publish. setup-node@v4 registry-url is omitted because it
@@ -15,7 +14,7 @@ name: Publish Mock to NPM
 on:
   push:
     tags:
-      - "mock-v*"
+      - "cli-v*"
 
 jobs:
   publish:
@@ -40,18 +39,26 @@ jobs:
       - name: Build types
         run: pnpm --filter @bzr/bazaar-types run build
 
-      - name: Build frontend (for mock server static files)
+      - name: Build frontend (the mock serves the dashboard)
         run: pnpm --filter @bzr/bazaar-frontend run build
 
-      - name: Build mock
-        run: pnpm --filter @bzr/bazaar-mock run build
-
-      - name: Copy frontend dist to mock
+      # The server `bzr login` uses when given none: the repository variable
+      - name: Build CLI
+        env:
+          BZR_DEFAULT_SERVER: ${{ vars.BZR_DEFAULT_SERVER }}
         run: |
-          mkdir -p mock/dist/frontend
-          cp -r frontend/dist/* mock/dist/frontend/
+          if [ -z "$BZR_DEFAULT_SERVER" ]; then
+            echo "Set the repository variable BZR_DEFAULT_SERVER" >&2
+            exit 1
+          fi
+          pnpm --dir cli run build
 
-      - name: Publish mock
+      - name: Copy frontend dist to the CLI
+        run: |
+          mkdir -p cli/dist/frontend
+          cp -r frontend/dist/* cli/dist/frontend/
+
+      - name: Publish CLI
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -64,11 +71,10 @@ jobs:
           else
             npm config set --location=user "//registry.npmjs.org/:_authToken" "${NODE_AUTH_TOKEN}"
           fi
-          dest="${RUNNER_TEMP}/pack-mock"
+          dest="${RUNNER_TEMP}/pack-cli"
           rm -rf "$dest"
           mkdir -p "$dest"
-          # pnpm 9.0.0 pack did not accept --filter (it errored on the recursive flag).
-          pnpm --dir mock pack --pack-destination "$dest" --config.ignore-scripts=false
+          pnpm --dir cli pack --pack-destination "$dest" --config.ignore-scripts=false
           tarball="$(find "$dest" -name '*.tgz' -print -quit)"
           test -n "$tarball"
           npm publish "$tarball" --access public

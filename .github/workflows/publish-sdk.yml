@@ -24,9 +24,9 @@ name: Publish SDK to NPM
 # provenance attestations whose GitHub source is not public.
 #
 # Not published here (private: true): @bzr/bazaar-server, @bzr/bazaar-frontend,
-# @bzr/brand, website, and the monorepo root.
-# @bzr/bazaar-mock is not private, but it is published by publish-mock.yml on
-# mock-v* tags. Its runtime bundle includes the private server package.
+# @bzr/bazaar-mock, @bzr/brand, website, and the monorepo root.
+# @bzr/bazaar-cli is published by publish-cli.yml on cli-v* tags. Its bundle
+# includes the private mock and server packages.
 
 on:
   push:

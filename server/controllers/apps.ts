@@ -48,6 +48,9 @@ export async function managesApp(
   return adminsResult.success && adminsResult.value.includes(userId);
 }
 
+/** The fee is money: set in the dashboard only */
+export const toolFeeMessage = "Tool tokens can't set feePercent";
+
 function feeTooHigh(
   feePercent: number | undefined,
   maxAppFeePercent: number,
@@ -86,7 +89,7 @@ export const listApps = createRestHandler(
  */
 export const createApp = createRestHandler(
   { schema: createAppSchema },
-  async ({ value, userId, stores, res }) => {
+  async ({ value, userId, stores, req, res }) => {
     if (value.orgId != null) {
       const org = sendResultOr404(
         res,
@@ -98,6 +101,10 @@ export const createApp = createRestHandler(
         res.status(400).send({ message: "Only org admins can create apps" });
         return;
       }
+    }
+    if (req.tokenId != null && value.feePercent != null) {
+      res.status(403).send({ message: toolFeeMessage });
+      return;
     }
     const feeError = feeTooHigh(value.feePercent, limits().maxAppFeePercent);
     if (feeError != null) {
@@ -173,6 +180,10 @@ export const updateApp = createRestHandler(
 
     if (!(await managesApp(stores, app, userId))) {
       res.status(400).send({ message: "You do not own this app" });
+      return;
+    }
+    if (req.tokenId != null && value.feePercent != null) {
+      res.status(403).send({ message: toolFeeMessage });
       return;
     }
     const feeError = feeTooHigh(value.feePercent, limits().maxAppFeePercent);

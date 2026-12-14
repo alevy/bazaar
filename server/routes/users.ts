@@ -14,7 +14,11 @@ import {
 export const userRouter = (config: ServerConfig): express.Router => {
   const router = express.Router();
   // The dashboard's onboarding guard reads the user to see what is missing.
-  const onboarding = authenticate(config, { allowIncompleteProfile: true });
+  // Tools read it too: who the user is
+  const onboarding = authenticate(config, {
+    allowIncompleteProfile: true,
+    tool: "identity",
+  });
   const auth = authenticate(config);
   router.get("/", onboarding, getMyself(config));
   router.post("/logout-everywhere", auth, logoutEverywhere(config));

@@ -51,6 +51,10 @@ export function auditMiddleware(
                     res.statusCode >= 400
                       ? `HTTP_${res.statusCode.toString()}`
                       : undefined,
+                  // Done by a tool (controllers/tools.ts), not the dashboard
+                  ...(req.tokenId != null && {
+                    metadata: { toolGrantId: req.tokenId },
+                  }),
                 },
                 planInfo.userRetentionDays,
               );
