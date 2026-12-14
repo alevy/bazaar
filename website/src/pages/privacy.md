@@ -41,7 +41,7 @@ Apps built on Bazaar are made by independent developers. Their own privacy polic
 
 **Logs.** Our servers log each request: IP address, time, the requested URL, and browser information. Changes to data are recorded in audit logs: who made them, what changed, when, and from which IP address.
 
-**Website analytics.** We measure page views on www.bzr.dev with Google Analytics, without cookies (see [Cookies](#cookies-and-browser-storage)). Google receives the pages you visit, your browser and device type, and your IP address, from which it derives your approximate location.
+**Website analytics.** We measure page views on [www.bzr.dev](https://www.bzr.dev/) with Google Analytics, without cookies (see [Cookies](#cookies-and-browser-storage)). Google receives the pages you visit, your browser and device type, and your IP address, from which it derives your approximate location.
 
 **Messages to us.** If you email us, we keep the emails and our replies.
 
@@ -129,7 +129,7 @@ For data that an app's developer or an org controls (see [Who Is Responsible for
 
 We don't use cookies or other storage for advertising or tracking.
 
-- **Website and docs (www.bzr.dev):** no cookies. Google Analytics runs without cookies. It counts page views without recognizing you across pages or visits.
+- **Website and docs ([www.bzr.dev](https://www.bzr.dev/)):** no cookies. Google Analytics runs without cookies. It counts page views without recognizing you across pages or visits.
 - **Dashboard (cloud.bzr.dev):** your sign-in token is kept in your browser's local storage, and session storage keeps track of a sign-in in progress. On payment pages only, Stripe sets the cookies `__stripe_mid` (1 year) and `__stripe_sid` (30 minutes) to prevent fraud.
 - **Sign-in page:** WorkOS sets the cookies it needs to sign you in.
 - **Apps:** our SDK keeps the app's sign-in token in the app's local storage. Apps may use their own cookies; see their privacy policies.

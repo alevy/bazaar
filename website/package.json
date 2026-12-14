@@ -5,11 +5,12 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
-    "prebuild": "pnpm --filter @bzr/brand run build && if [ -d ../sdk/docs-out ]; then mkdir -p public/api && cp -r ../sdk/docs-out/. public/api/; fi",
+    "prebuild": "pnpm --filter @bzr/brand run build",
     "predev": "pnpm --filter @bzr/brand run build",
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro check && astro build",
+    "postbuild": "if [ -d ../sdk/docs-out ]; then mkdir -p dist/api && cp -r ../sdk/docs-out/. dist/api/; fi",
     "preview": "astro preview",
     "astro": "astro"
   },

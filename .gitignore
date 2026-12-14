@@ -39,7 +39,6 @@ coverage/
 
 # Generated API docs
 sdk/docs-out/
-website/public/api/
 
 # pnpm lock file — DO commit this (needed for --frozen-lockfile in CI)
 

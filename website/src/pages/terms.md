@@ -483,8 +483,8 @@ of your country.
 <hr />
 
 This document is an adaptation of the [Google App Engine Terms of
-Service](http://code.google.com/appengine/terms.html). We have modified this
+Service](https://web.archive.org/web/20120310101327/http://code.google.com/appengine/terms.html). We have modified this
 original work with permission under the [Creative Commons Attribution 3.0
-License](http://creativecommons.org/licenses/by/3.0/). Google Inc. is not
+License](https://creativecommons.org/licenses/by/3.0/). Google Inc. is not
 connected with, does not sponsor and does not endorse Bazaar or its use of
 the work.

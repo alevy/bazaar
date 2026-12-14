@@ -1,50 +1,20 @@
 # frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+The Bazaar dashboard: Vue 3, Vite, Pinia. Styled with Tailwind CSS and [DaisyUI](https://daisyui.com/).
 
-## Styling: Tailwind CSS and DaisyUI
+## IDE
 
-Tailwind CSS and [DaisyUI](https://daisyui.com/) are used for styling.
+[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (disable Vetur). It gives the editor types for `.vue` imports; on the command line `vue-tsc` replaces `tsc`.
 
-## Recommended IDE Setup
+## Commands
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur) + [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin).
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin) to make the TypeScript language service aware of `.vue` types.
-
-If the standalone TypeScript plugin doesn't feel fast enough to you, Volar has also implemented a [Take Over Mode](https://github.com/johnsoncodehk/volar/discussions/471#discussioncomment-1361669) that is more performant. You can enable it by the following steps:
-
-1. Disable the built-in TypeScript Extension
-    1) Run `Extensions: Show Built-in Extensions` from VSCode's command palette
-    2) Find `TypeScript and JavaScript Language Features`, right click and select `Disable (Workspace)`
-2. Reload the VSCode window by running `Developer: Reload Window` from the command palette.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vitejs.dev/config/).
-
-## Project Setup
+Run from the repo root, after `pnpm install`:
 
 ```sh
-npm install
+pnpm --filter @bzr/bazaar-frontend run dev        # dev server with hot reload
+pnpm --filter @bzr/bazaar-frontend run build      # type-check and build
+pnpm --filter @bzr/bazaar-frontend run lint       # ESLint
+pnpm --filter @bzr/bazaar-frontend run test       # Vitest
 ```
 
-### Compile and Hot-Reload for Development
-
-```sh
-npm run dev
-```
-
-### Type-Check, Compile and Minify for Production
-
-```sh
-npm run build
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+Vite config: see the [Vite configuration reference](https://vite.dev/config/).

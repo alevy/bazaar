@@ -132,8 +132,8 @@ Include where the content or activity is and why it violates this policy.
 <div class='divider'></div>
 
 This document is an adaptation of the [Google App Engine Program
-Policies](http://code.google.com/appengine/program_policies.html). We have
+Policies](https://web.archive.org/web/20120310101527/http://code.google.com/appengine/program_policies.html). We have
 modified this original work with permission under the [Creative Commons
-Attribution 3.0 License](http://creativecommons.org/licenses/by/3.0/). Google
+Attribution 3.0 License](https://creativecommons.org/licenses/by/3.0/). Google
 Inc. is not connected with, does not sponsor and does not endorse Bazaar or
 its use of the work.

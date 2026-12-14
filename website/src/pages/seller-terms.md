@@ -15,7 +15,7 @@ These Seller Terms apply when you sell products (one-time purchases or subscript
 
 1.1. To sell, you need a plan that allows selling (Creator for users, Business for orgs) and a payout account with Stripe. Payout accounts are available for sellers based in the United States if your account is in the US region, and for sellers based in the European Union, the United Kingdom, Switzerland, Norway, Liechtenstein or Gibraltar if your account is in the EU region.
 
-1.2. You set up your payout account through the dashboard. You choose your country when you create it, and it can't be changed later. Stripe verifies your identity and bank details. By creating the account, you accept the [Stripe Connected Account Agreement](https://stripe.com/connect-account/legal), and you authorize Bazaar to share information about you and your sales with Stripe.
+1.2. You set up your payout account through the dashboard. You choose your country when you create it, and it can't be changed later. Stripe verifies your identity and bank details. By creating the account, you accept the [Stripe Connected Account Agreement](https://stripe.com/legal/connect-account), and you authorize Bazaar to share information about you and your sales with Stripe.
 
 ## 2. Payments
 
