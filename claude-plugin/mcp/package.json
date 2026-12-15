@@ -1,0 +1,38 @@
+{
+  "name": "@bzr/claude-mcp",
+  "version": "0.1.0",
+  "description": "The Bazaar plugin's MCP server for Claude",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bzr-sys/bazaar.git",
+    "directory": "claude-plugin/mcp"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "build": "node build.mjs",
+    "check:dist": "node build.mjs && git diff --exit-code --stat -- dist && test -z \"$(git status --porcelain -- dist)\"",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src/ test/",
+    "format:check": "prettier --check src/ test/"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "socket.io-client": "^4.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@bzr/bazaar-frontend": "workspace:*",
+    "@bzr/bazaar-mock": "workspace:*",
+    "@types/node": "^25.9.12",
+    "esbuild": "^0.28.1",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

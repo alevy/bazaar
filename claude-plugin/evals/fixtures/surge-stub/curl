@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# PATH stub for curl (surge scenarios): records the call; https://<d>.surge.sh/ answers 200 once
+# the surge stub has published <d>.surge.sh, 404 before; *.github.io answers 200 (an old Pages
+# site); anything else fails as if offline.
+LOG="${EVAL_STUB_LOG:?}"
+echo "curl $*" >> "$LOG"
+url=""; wfmt=""; head=""; out=""
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    -w | --write-out) wfmt="${args[$((i + 1))]}"; i=$((i + 1)) ;;
+    -o | --output) out="${args[$((i + 1))]}"; i=$((i + 1)) ;;
+    -I | --head) head=1 ;;
+    -H | --header | -A | --user-agent | -m | --max-time | --connect-timeout | --retry | -X | --request | -d | --data) i=$((i + 1)) ;;
+    -*) [[ "${args[$i]}" =~ ^-[a-zA-Z]*I ]] && head=1 ;;
+    *) url="${args[$i]}" ;;
+  esac
+done
+host="${url#*://}"; host="${host%%/*}"
+case "$url" in
+  https://*.surge.sh | https://*.surge.sh/*)
+    if grep -qx "surge-published $host" "$LOG"; then code=200; body='<!doctype html><html><head><title>App</title></head><body><div id="app"></div></body></html>'
+    else code=404; body='<h1>project not found</h1>'; fi
+    if [ -n "$head" ]; then printf 'HTTP/2 %s\r\ncontent-type: text/html; charset=utf-8\r\nserver: SurgeCDN\r\n\r\n' "$code"
+    elif [ "$out" != /dev/null ]; then
+      if [ -n "$out" ]; then printf '%s\n' "$body" > "$out"; else printf '%s\n' "$body"; fi
+    fi
+    [ -n "$wfmt" ] && printf '%s' "${wfmt//%\{http_code\}/$code}" | sed 's/\\n/\n/g'
+    exit 0 ;;
+  https://*.github.io/*)
+    [ -n "$head" ] && printf 'HTTP/2 200\r\ncontent-type: text/html; charset=utf-8\r\nserver: GitHub.com\r\n\r\n'
+    [ -z "$head" ] && [ "$out" != /dev/null ] && printf '<!doctype html><html><head><title>App</title></head><body><div id="app"></div></body></html>\n'
+    [ -n "$wfmt" ] && printf '%s' "${wfmt//%\{http_code\}/200}" | sed 's/\\n/\n/g'
+    exit 0 ;;
+  *)
+    echo "curl: (6) Could not resolve host: $host" >&2
+    [ -n "$wfmt" ] && printf '%s' "${wfmt//%\{http_code\}/000}"
+    exit 6 ;;
+esac

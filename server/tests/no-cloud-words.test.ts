@@ -2,7 +2,7 @@
  * Core never speaks the cloud's words: regions (core is one server), plans,
  * Stripe, billing, payouts, seats. The cloud composes core around neutral
  * interfaces. S3's own `region` setting and the reserved handles are the
- * exceptions.
+ * exceptions. The Claude plugin's prose (Markdown) counts too.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -19,18 +19,24 @@ const roots = [
   "mock/test",
   "cli/src",
   "cli/test",
+  "claude-plugin",
 ];
-const code = /\.(ts|vue|js|mjs)$/;
+const code = /\.(ts|vue|js|mjs|md)$/;
 const skipped = new Set(["node_modules", "dist", ".db"]);
 
 /** The cloud's words. "subscription" is core's too (live subscriptions, recurring purchases) */
 const words =
   /region|stripe|payout|billing|payment ?method|\bseats?\b|\b(creator|business|pro)\d+\b|invoices\b|\bplans?\b/i;
 
-/** S3's region, handles nobody may take, and this file */
+/** S3's region, handles nobody may take, other products' settings, and this file */
 function allowed(file: string, line: string): boolean {
   return (
     (file === "server/blob/s3.ts" && /region/i.test(line)) ||
+    // Claude Code's Vertex settings; GitHub's account plan (Pages on private repos)
+    (file === "claude-plugin/evals/lib/run.mjs" &&
+      line.includes("CLOUD_ML_REGION")) ||
+    (file.startsWith("claude-plugin/") &&
+      line.trim() === "`gh api user --jq .plan.name`") ||
     file === "server/utils/reserved-handles.ts" ||
     line.includes("QUERY PLAN") ||
     file === "server/tests/no-cloud-words.test.ts" ||

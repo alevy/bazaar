@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Household</title>
+<style>
+:root{--color-bg:#faf6ee;--color-surface:#faf6ee;--color-text:#2b2622;--color-muted:#8a7f72;--color-primary:#8c3b2a;--color-primary-text:#fff;--color-danger:#a02020;--color-border:#d9cfbf}
+*{box-sizing:border-box}body{margin:0;background:var(--color-bg);color:var(--color-text);font:18px/1.5 Georgia,"Times New Roman",serif}
+.wrap{max-width:560px;margin:0 auto;padding:28px 20px}
+header{display:flex;justify-content:space-between;border-bottom:2px solid var(--color-text);padding-bottom:8px;margin-bottom:20px;font-size:15px}
+a{color:var(--color-primary)}h1{font-size:34px;margin:0 0 14px;font-weight:normal;font-style:italic}.x{color:var(--color-muted);font-size:15px}
+h3{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--color-muted);margin:26px 0 6px;font-weight:normal}
+.row{display:flex;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px dotted var(--color-border)}.t{flex:1}.small{font-size:13px;color:var(--color-muted)}
+.form{display:flex;gap:10px;margin-top:14px}.form input{flex:1;font:inherit;background:none;border:0;border-bottom:1.5px solid var(--color-text);padding:6px 0}
+.btn{background:none;border:1.5px solid var(--color-primary);color:var(--color-primary);padding:6px 16px;font:inherit;cursor:pointer}
+.rm{background:none;border:0;color:var(--color-danger);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline}
+</style></head><body><div class="wrap">
+<header><a href="02-my-lists.html">← My lists</a><span>Household</span></header>
+<h1>Smith household</h1>
+<h3>Members</h3>
+<div class="row"><span class="t">Sam</span><button class="rm">Remove</button></div>
+<div class="row"><span class="t">Alex</span><button class="rm">Remove</button></div>
+<div class="form"><input placeholder="Find a person to add"><button class="btn">Add person</button></div>
+<h3>Lists shared with the household</h3>
+<div class="row"><a class="t" href="03-list.html">Pantry top-up</a><span class="small">members can edit</span></div>
+<div class="row"><a class="t" href="03-list.html">Weekly shop</a><span class="small">members can view</span></div>
+</div></body></html>

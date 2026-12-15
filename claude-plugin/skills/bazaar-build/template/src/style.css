@@ -1,0 +1,7 @@
+body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+button { font: inherit; padding: 0.4rem 0.8rem; cursor: pointer; }
+input { font: inherit; padding: 0.4rem; }
+ul { list-style: none; padding: 0; }
+li { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid #ddd; }
+.error { color: #b00020; }
+.note { color: #555; font-size: 0.9rem; word-break: break-all; }

@@ -1,0 +1,12 @@
+{
+  "name": "bazaar-claude",
+  "description": "Claude plugins for building and managing Bazaar (bzr.dev) apps.",
+  "owner": { "name": "Bazaar" },
+  "plugins": [
+    {
+      "name": "bazaar",
+      "source": "./claude-plugin",
+      "description": "Build and manage Bazaar (bzr.dev) apps, data and sharing with Claude."
+    }
+  ]
+}

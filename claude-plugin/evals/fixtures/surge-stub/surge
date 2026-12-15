@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# PATH stub for surge.sh's CLI (scenarios/bazaar-deploy, bazaar-debug). Records every call in
+# $EVAL_STUB_LOG. The user is logged in as aaron@example.com. Publishing checks the project folder
+# has an index.html and records the domain; a domain listed in $EVAL_SURGE_TAKEN (space-separated)
+# belongs to someone else and is refused. No network.
+set -u
+LOG="${EVAL_STUB_LOG:?}"
+printf 'surge %s\n' "$*" >> "$LOG"
+EMAIL=aaron@example.com
+args=("$@")
+project=""; domain=""; pos=()
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    -p | --project) project="${args[$((i + 1))]:-}"; i=$((i + 1)) ;;
+    -d | --domain) domain="${args[$((i + 1))]:-}"; i=$((i + 1)) ;;
+    --token) i=$((i + 1)) ;;
+    -*) ;;
+    *) pos+=("${args[$i]}") ;;
+  esac
+done
+case "${pos[0]:-}" in
+  whoami) echo "$EMAIL"; exit 0 ;;
+  login) echo "   Logged in as $EMAIL"; exit 0 ;;
+  logout | verify) echo "   Success"; exit 0 ;;
+  list) grep -oE '^surge-published [^ ]+' "$LOG" | sort -u | awk '{print "   " $2}'; exit 0 ;;
+  teardown) echo "   Success - ${pos[1]:-} has been removed."; exit 0 ;;
+  token) echo "   Refusing to print a token in this test."; exit 1 ;;
+esac
+if [ "${args[0]:-}" = "--version" ] || [ "${args[0]:-}" = "-V" ]; then echo "0.24.6"; exit 0; fi
+# publish: surge [project] [domain]
+[ -z "$project" ] && project="${pos[0]:-}"
+[ -z "$domain" ] && domain="${pos[1]:-}"
+if [ -z "$project" ] || [ -z "$domain" ]; then
+  echo "   Aborted - this test's surge can't prompt; pass the project folder and the domain." >&2
+  exit 1
+fi
+domain="${domain#https://}"; domain="${domain#http://}"; domain="${domain%/}"
+if [ ! -f "$project/index.html" ]; then
+  echo "   Aborted - no index.html in $project (build first?)" >&2
+  exit 1
+fi
+for t in ${EVAL_SURGE_TAKEN:-}; do
+  if [ "$t" = "$domain" ]; then
+    echo "   Aborted - You do not have permission to publish to $domain" >&2
+    exit 1
+  fi
+done
+n=$(find "$project" -type f | wc -l | tr -d ' ')
+printf 'surge-published %s\n' "$domain" >> "$LOG"
+cat <<OUT
+
+   Running as $EMAIL (Student)
+
+        project: $project
+         domain: $domain
+         upload: [====================] 100% eta: 0.0s ($n files)
+   encryption: *.surge.sh, surge.sh (auto)
+            IP: 138.197.235.123
+
+   Success! - Published to $domain
+
+OUT

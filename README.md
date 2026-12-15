@@ -22,6 +22,7 @@ pnpm workspaces + Turbo.
 | `website/`        | `@bzr/website`               | Marketing site and docs (Astro + Starlight, docs in `website/src/content/docs/`) |
 | `cli/`            | `@bzr/bazaar-cli`            | `bzr`: mock server for developing apps locally (`bzr mock`), and a real Bazaar from the terminal (`bzr login`, `bzr apps`). Published, bundles mock and server |
 | `mock/`           | `@bzr/bazaar-mock`           | Mock server, run by `bzr mock` and the cloud. Not published (deprecated on npm)   |
+| `claude-plugin/`  | `@bzr/claude-mcp` (`mcp/`)   | Claude Code plugin: skills and an MCP server for building Bazaar apps. Apache 2.0. Install: `/plugin marketplace add bzr-sys/bazaar` ([README](claude-plugin/README.md)) |
 
 `docs/adr/` holds architecture decision records.
 

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# PATH stub used by scenarios/smoke/harness-features.md: records the call, prints a canned line.
+echo "bzr-echo $*" >> "${EVAL_STUB_LOG:?}"
+echo "stub ran: $*"

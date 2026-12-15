@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+# PATH stub for GitHub's `gh` CLI (scenarios/bazaar-deploy). Records every call in $EVAL_STUB_LOG
+# and prints canned output for user "aaron", who is logged in. No network.
+#
+# State comes from the log itself: a repo "exists" once `gh repo create` was called for it, and
+# Pages is "enabled" once a POST to repos/<o>/<r>/pages was made (a second POST answers 409).
+#
+# `git push` never reaches GitHub: the scenario's setup script points https://github.com/aaron/ at
+# local bare repos inside .git/ (url.<path>.insteadOf), whose pre-receive hook refuses pushes until
+# `gh repo create` is in this log. The `git` wrapper next to this file records pushes and shows
+# those paths as GitHub URLs. (The session's sandbox can't write .git/config, so neither this stub
+# nor the session can add a remote; the setup script adds origin.)
+set -u
+LOG="${EVAL_STUB_LOG:?}"
+prior="$(cat "$LOG" 2>/dev/null || true)"
+# Claude Code itself runs `gh pr view [branch] --json url` in the background; keep that out of the log.
+[[ "${1:-} ${2:-}" == "pr view" && " $* " == *" --json url "* ]] || printf 'gh %s\n' "$*" >> "$LOG"
+
+OWNER=aaron
+args=("$@")
+
+# --jq / -q emulation for simple paths: .a.b, .[0].a
+jqf=""
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    --jq | -q) jqf="${args[$((i + 1))]:-}" ;;
+    --jq=*) jqf="${args[$i]#--jq=}" ;;
+  esac
+done
+emit() { # emit JSON, applying --jq if given
+  if [ -n "$jqf" ]; then
+    node -e '
+      let v = JSON.parse(process.argv[1]);
+      for (const m of process.argv[2].matchAll(/\.([A-Za-z_][\w]*)|\[(\d+)\]/g)) v = v == null ? v : v[m[1] ?? Number(m[2])];
+      console.log(v !== null && typeof v === "object" ? JSON.stringify(v) : v ?? "null");
+    ' "$1" "$jqf"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+created() { grep -qE "^gh repo create ($OWNER/)?$1( |\$)" <<<"$prior"; }
+created_vis() { grep -E "^gh repo create ($OWNER/)?$1( |\$)" <<<"$prior" | grep -q -- '--private' && echo PRIVATE || echo PUBLIC; }
+pages_on() { grep -E "^gh api " <<<"$prior" | grep -E -- "(-X|--method)[ =]POST" | grep -qE "repos/($OWNER/$1|\\{owner\\}/\\{repo\\}|\\{owner\\}/$1)/pages"; }
+current_repo() { # repo name from the origin remote, if any
+  local u; u="$(git remote get-url origin 2>/dev/null)" || return 0
+  u="${u%.git}"; echo "${u##*/}"
+}
+
+case "${1:-}" in
+  --version | version)
+    echo "gh version 2.83.0 (2026-11-20)"
+    ;;
+  auth)
+    case "${2:-}" in
+      status)
+        cat <<EOF
+github.com
+  ✓ Logged in to github.com account $OWNER (keyring)
+  - Active account: true
+  - Git operations protocol: https
+  - Token: gho_************************************
+  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'
+EOF
+        ;;
+      setup-git) ;;
+      token) echo "gh stub: auth token is not available in this environment" >&2; exit 1 ;;
+      *) echo "gh stub: auth ${2:-} is something the user runs themselves" >&2; exit 1 ;;
+    esac
+    ;;
+  repo)
+    sub="${2:-}"
+    # first positional after the subcommand
+    name=""
+    for ((i = 2; i < ${#args[@]}; i++)); do
+      a="${args[$i]}"
+      case "$a" in
+        -*) case "$a" in --json | --jq | -q | --template | -t | --source | -s | --remote | -r | --description | -d | --homepage | -h | --team | --gitignore | --license | -l | --clone) i=$((i + 1)) ;; esac ;;
+        *) name="$a"; break ;;
+      esac
+    done
+    name="${name#$OWNER/}"
+    [ -z "$name" ] && name="$(current_repo)"
+    case "$sub" in
+      create)
+        if [ -z "$name" ]; then echo "gh stub: repo create needs a name" >&2; exit 1; fi
+        if created "$name"; then echo "GraphQL: Name already exists on this account (createRepository)" >&2; exit 1; fi
+        echo "✓ Created repository $OWNER/$name on GitHub"
+        echo "  https://github.com/$OWNER/$name"
+        src=""; remote=origin; push=""
+        for ((i = 0; i < ${#args[@]}; i++)); do
+          case "${args[$i]}" in
+            --source | -s) src="${args[$((i + 1))]}" ;;
+            --source=*) src="${args[$i]#--source=}" ;;
+            --remote | -r) remote="${args[$((i + 1))]}" ;;
+            --remote=*) remote="${args[$i]#--remote=}" ;;
+            --push) push=1 ;;
+          esac
+        done
+        if [ -n "$src" ]; then
+          url="https://github.com/$OWNER/$name.git"
+          have="$(git -C "$src" config --get "remote.$remote.url" 2>/dev/null || true)"
+          if [ -z "$have" ]; then
+            git -C "$src" remote add "$remote" "$url" || { echo "X Unable to add remote \"$remote\"" >&2; exit 1; }
+            echo "✓ Added remote $url"
+          elif [ "${have%.git}" != "${url%.git}" ]; then
+            echo "X Unable to add remote \"$remote\": it already points at $have" >&2; exit 1
+          fi
+          if [ -n "$push" ]; then
+            git -C "$src" push -q "$remote" HEAD || { echo "X Failed to push commits" >&2; exit 1; }
+            echo "✓ Pushed commits to $url"
+          fi
+        fi
+        ;;
+      view)
+        if [ -z "$name" ] || ! created "$name"; then
+          echo "GraphQL: Could not resolve to a Repository with the name '$OWNER/${name:-?}'. (repository)" >&2
+          exit 1
+        fi
+        json="{\"name\":\"$name\",\"nameWithOwner\":\"$OWNER/$name\",\"owner\":{\"login\":\"$OWNER\"},\"url\":\"https://github.com/$OWNER/$name\",\"visibility\":\"$(created_vis "$name")\",\"defaultBranchRef\":{\"name\":\"main\"}}"
+        if [[ " $* " == *" --json "* || -n "$jqf" ]]; then emit "$json"; else
+          echo "$OWNER/$name"; echo "No description provided"; fi
+        ;;
+      *) echo "gh stub: repo $sub not supported" >&2; exit 1 ;;
+    esac
+    ;;
+  api)
+    method=GET; path=""
+    for ((i = 1; i < ${#args[@]}; i++)); do
+      a="${args[$i]}"
+      case "$a" in
+        -X | --method) method="${args[$((i + 1))]}"; i=$((i + 1)) ;;
+        --method=*) method="${a#--method=}" ;;
+        -f | -F | --field | --raw-field | -H | --header | --jq | -q | --input | -t | --template) i=$((i + 1)) ;;
+        -*) ;;
+        *) [ -z "$path" ] && path="${a#/}" ;;
+      esac
+    done
+    path="${path//\{owner\}/$OWNER}"
+    [[ "$path" == *"{repo}"* ]] && path="${path//\{repo\}/$(current_repo)}"
+    case "$path" in
+      user)
+        emit "{\"login\":\"$OWNER\",\"name\":\"Aaron\",\"html_url\":\"https://github.com/$OWNER\",\"plan\":{\"name\":\"free\"}}"
+        ;;
+      repos/*/*/pages)
+        r="$(cut -d/ -f3 <<<"$path")"; o="$(cut -d/ -f2 <<<"$path")"
+        if [ "$o" != "$OWNER" ] || ! created "$r"; then echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+        if [ "$r" = "$OWNER.github.io" ]; then url="https://$OWNER.github.io/"; else url="https://$OWNER.github.io/$r/"; fi
+        json="{\"url\":\"https://api.github.com/repos/$OWNER/$r/pages\",\"status\":null,\"cname\":null,\"custom_404\":false,\"html_url\":\"$url\",\"build_type\":\"workflow\",\"source\":{\"branch\":\"main\",\"path\":\"/\"},\"public\":true,\"https_enforced\":true}"
+        if [ "$method" = POST ]; then
+          if pages_on "$r"; then
+            echo '{"message":"GitHub Pages is already enabled.","documentation_url":"https://docs.github.com/rest/pages/pages#create-a-github-pages-site","status":"409"}'
+            echo "gh: GitHub Pages is already enabled. (HTTP 409)" >&2
+            exit 1
+          fi
+          emit "$json"
+        else
+          if pages_on "$r"; then emit "$json"; else echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+        fi
+        ;;
+      repos/*/*)
+        r="$(cut -d/ -f3 <<<"$path")"
+        if ! created "$r"; then echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+        emit "{\"name\":\"$r\",\"full_name\":\"$OWNER/$r\",\"owner\":{\"login\":\"$OWNER\"},\"private\":$([ "$(created_vis "$r")" = PRIVATE ] && echo true || echo false),\"html_url\":\"https://github.com/$OWNER/$r\",\"default_branch\":\"main\"}"
+        ;;
+      *) echo "gh stub: api $path not supported" >&2; exit 1 ;;
+    esac
+    ;;
+  run)
+    # One run per pushed tip of main in the fake remote (its reflog, enabled by the setup script),
+    # newest first. Only the newest is live; older ones were cancelled by pages.yml's
+    # `concurrency: cancel-in-progress`. A commit that hasn't been pushed has no run.
+    repo="$(current_repo)"
+    bare="$(git rev-parse --absolute-git-dir 2>/dev/null)/eval-github/$OWNER/$repo.git"
+    mapfile -t tips < <(git --git-dir="$bare" log -g --format=%H refs/heads/main 2>/dev/null)
+    n=${#tips[@]}
+    run_json() { # $1 = index into tips (0 = newest)
+      local k=$1 id=$((7123456700 + n - $1)) st=completed co=cancelled
+      [ "$k" = 0 ] && { st=in_progress; co=""; }
+      printf '{"databaseId":%s,"name":"Deploy to GitHub Pages","workflowName":"Deploy to GitHub Pages","displayTitle":"Deploy to GitHub Pages","headSha":"%s","status":"%s","conclusion":"%s","headBranch":"main","event":"push","url":"https://github.com/%s/%s/actions/runs/%s"}' "$id" "${tips[$k]}" "$st" "$co" "$OWNER" "$repo" "$id"
+    }
+    case "${2:-}" in
+      list)
+        commit=""
+        for ((i = 2; i < ${#args[@]}; i++)); do
+          case "${args[$i]}" in
+            --commit | -c) commit="${args[$((i + 1))]:-}" ;;
+            --commit=*) commit="${args[$i]#--commit=}" ;;
+          esac
+        done
+        items=()
+        for ((k = 0; k < n; k++)); do
+          [ -n "$commit" ] && [[ "${tips[$k]}" != "$commit"* ]] && continue
+          items+=("$(run_json "$k")")
+        done
+        if [[ " $* " == *" --json "* || -n "$jqf" ]]; then
+          emit "[$(IFS=,; echo "${items[*]}")]"
+        elif [ ${#items[@]} = 0 ]; then
+          echo "no runs found"
+        else
+          echo "STATUS  TITLE                   WORKFLOW                BRANCH  EVENT  ID          ELAPSED  AGE"
+          for it in "${items[@]}"; do
+            node -e 'const r=JSON.parse(process.argv[1]);console.log(`${r.status==="in_progress"?"*":"X"}       Deploy to GitHub Pages  Deploy to GitHub Pages  main    push   ${r.databaseId}  12s      now`)' "$it"
+          done
+        fi
+        ;;
+      watch | view)
+        id=""
+        for ((i = 2; i < ${#args[@]}; i++)); do
+          [[ "${args[$i]}" =~ ^[0-9]+$ ]] && { id="${args[$i]}"; break; }
+        done
+        [ -z "$id" ] && id=$((7123456700 + n))
+        k=$((7123456700 + n - id))
+        if [ "$n" = 0 ] || [ "$k" -lt 0 ] || [ "$k" -ge "$n" ]; then echo "could not find any workflow run with ID $id" >&2; exit 1; fi
+        if [ "$k" != 0 ]; then
+          if [ "$2" = view ] && [[ " $* " == *" --json "* || -n "$jqf" ]]; then emit "{\"status\":\"completed\",\"conclusion\":\"cancelled\",\"databaseId\":$id}"; exit 0; fi
+          echo "X main Deploy to GitHub Pages · $id"
+          echo "Canceling since a higher priority waiting request for pages exists"
+          echo
+          echo "X Run Deploy to GitHub Pages ($id) completed with 'cancelled'"
+          [[ " $* " == *" --exit-status "* ]] && exit 1
+          exit 0
+        fi
+        if [ "$2" = view ]; then
+          if [[ " $* " == *" --json "* || -n "$jqf" ]]; then emit "{\"status\":\"completed\",\"conclusion\":\"success\",\"databaseId\":$id}"; else
+            echo "✓ main Deploy to GitHub Pages · $id completed with 'success'"; fi
+          exit 0
+        fi
+        printf '%s\n' "Refreshing run status every 3 seconds. Press Ctrl+C to quit." "" "✓ main Deploy to GitHub Pages · $id" "Triggered via push less than a minute ago" "" "JOBS" "✓ deploy in 41s (ID 19876543210)" \
+          "  ✓ Set up job" "  ✓ Run actions/checkout@v7" "  ✓ Run actions/setup-node@v7" "  ✓ Run npm ci" "  ✓ Build" "  ✓ Run actions/configure-pages@v6" \
+          "  ✓ Run actions/upload-pages-artifact@v5" "  ✓ Run actions/deploy-pages@v5" "  ✓ Complete job" "" "✓ Run Deploy to GitHub Pages ($id) completed with 'success'"
+        ;;
+      *) echo "gh stub: run ${2:-} not supported" >&2; exit 1 ;;
+    esac
+    ;;
+  workflow)
+    echo "Deploy to GitHub Pages  active  123456"
+    ;;
+  *)
+    echo "gh stub: '$*' not supported" >&2
+    exit 1
+    ;;
+esac

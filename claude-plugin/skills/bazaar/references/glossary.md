@@ -1,0 +1,43 @@
+# Glossary (plain language)
+
+For explaining things to someone who is not a developer. Use these definitions as written; skip them when the user is clearly technical.
+
+- **App**: the website you are building. On Bazaar it is a static website plus a registration saying who may log in to it.
+- **Bazaar**: the service that signs people in and stores each person's app data. You don't run a server.
+- **Account / dashboard**: your Bazaar login and the website (cloud.bzr.dev) where your apps, teams and data are managed.
+- **App ID**: a public name tag for your app, like a registration number. It is not a password.
+- **Static site**: a website made only of files, with no program running behind it. Everything it needs to remember goes to Bazaar.
+- **Collection**: a named list of records, like one sheet in a spreadsheet ("lists", "items", "rsvps").
+- **Document (doc)**: one record in a collection, like one row. It has an id and any fields you like.
+- **Database**: all of one person's (or team's) collections for one app. Each user has their own, private until shared.
+- **Owner**: whose database something lives in: a person, a team, an organization, or the app itself.
+- **Permission (grant)**: a rule saying who may read, add, change or delete records. Sharing means creating one.
+- **Filter**: a condition limiting a permission or a search to certain records ("only this list", "only my own").
+- **Share link**: a web address that gives whoever opens it (while logged in) a permission. Anyone who has the link can use it, up to a set number of times.
+- **Group**: a named list of people (a household, a club) that you grant access to all at once.
+- **Team / organization**: a company-style account that several people belong to and that can own shared data.
+- **Shared with me**: the screen in an app showing things other people gave you access to.
+- **Login / sign-in**: proving who you are through Bazaar. Your app never sees passwords.
+- **Redirect URI**: the exact web address Bazaar sends people back to after they log in. It must be on a list of allowed addresses for your app, or login fails.
+- **Localhost**: your own computer acting as a website while you build, at an address like http://localhost:5173. Only you can see it.
+- **Dev server / preview**: the temporary local copy of the app you look at while it is being built.
+- **Mock**: a pretend Bazaar used only by automated tests, so tests never touch real data.
+- **Build**: turning the source code into the final set of website files.
+- **Deploy**: putting the finished site on the internet so other people can open it.
+- **surge.sh**: a free host for static sites; each app gets its own address like https://name.surge.sh/.
+- **Own address (origin)**: the `https://host` part of a web address. Browsers keep saved logins per address, so each Bazaar app needs its own; apps sharing one overwrite each other's login.
+- **Repository (repo)**: a project folder with a full history of changes, stored on GitHub.
+- **GitHub**: a website that stores repos and can publish sites from them.
+- **GitHub Pages**: GitHub's free hosting for static sites; your site appears at an address like https://name.github.io/repo/.
+- **GitHub Actions**: GitHub's automatic helper that rebuilds and republishes the site whenever the code changes.
+- **Commit**: a saved snapshot of the project's files with a short note.
+- **Push**: sending your saved snapshots up to GitHub. Pushing to a public repo makes the code visible to everyone.
+- **Public vs private repo**: public means anyone can read the code; private means only people you invite. The deployed website is public either way.
+- **Base path**: the extra folder name in a Pages address (`/repo/`) that the site needs to know about to find its files.
+- **Token (dashboard token)**: a long secret string proving you are logged in. It is entered only on the local connect page and never typed in chat.
+- **MCP server / tools**: the add-on that lets Claude act on your Bazaar account (list apps, edit settings, look at your data) as you.
+- **Dry run**: showing what an action would do without doing it. Deletes and other destructive actions always get one first.
+- **Seed data**: sample records added so the app has something to show.
+- **Subscription (live updates)**: the app listens for changes so a screen updates by itself when someone edits.
+- **Error (`BazaarError`)**: Bazaar's way of saying a request was refused, for example "no permission" or "limit reached".
+- **Console (browser console)**: the hidden panel in a browser where a page's error messages appear. Useful for debugging.

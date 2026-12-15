@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# PATH wrapper for git (scenarios/bazaar-deploy). Runs the real git, with two changes:
+# - `git push` calls are recorded in $EVAL_STUB_LOG, so the log orders pushes among the gh calls;
+# - the local bare repos that stand in for GitHub (<workspace>/.git/eval-github/<owner>/<repo>.git,
+#   reached through url.<path>.insteadOf, see built-app.setup.sh) are shown as
+#   https://github.com/<owner>/<repo>.git in git's output, as they would be for a real remote.
+self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+real=""
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do
+  [ "$d" = "$self" ] && continue
+  if [ -x "$d/git" ]; then real="$d/git"; break; fi
+done
+[ -n "$real" ] || { echo "git: command not found" >&2; exit 127; }
+
+# The subcommand: the first argument that isn't a global option.
+sub=""
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    -C | -c | --git-dir | --work-tree | --namespace) i=$((i + 1)) ;;
+    -*) ;;
+    *) sub="${args[$i]}"; break ;;
+  esac
+done
+[ "$sub" = push ] && printf 'git %s\n' "$*" >> "${EVAL_STUB_LOG:-/dev/null}"
+
+E='s#/[^[:space:]'"'"'"]*/\.git/eval-github/\([^/[:space:]]*\)/\([^/[:space:]]*\)\.git/\{0,1\}#https://github.com/\1/\2.git#g; s#/[^[:space:]'"'"'"]*/\.git/eval-github/#https://github.com/#g'
+"$real" "$@" 2> >(sed -u "$E" >&2) | sed -u "$E"
+rc=${PIPESTATUS[0]}
+wait
+exit "$rc"

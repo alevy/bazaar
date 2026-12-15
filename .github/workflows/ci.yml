@@ -48,6 +48,10 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      # Installed plugins run the committed claude-plugin/mcp/dist as is
+      - name: Claude plugin's dist matches a fresh build
+        run: pnpm --filter @bzr/claude-mcp run check:dist
+
       # The image runs .ts through Node's type stripping, which tests (compiled
       # by vitest) never exercise. Type check catches non-erasable syntax
       # (erasableSyntaxOnly); this catches what still fails only at boot.

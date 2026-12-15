@@ -3,6 +3,8 @@ node_modules/
 
 # Build outputs
 dist/
+# Installed plugins run it as is (claude-plugin/README.md)
+!claude-plugin/mcp/dist/
 *.tgz
 mock/.prepack-backup.json
 

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# PATH stub for npm (no network in eval sessions): `npm ci` / `npm install` succeed and make
+# node_modules/; `npm run build` writes dist/index.html (+ an asset) carrying bazaar.json's appId,
+# like a real production build, unless BASE_PATH is set to something other than "/" (then the
+# page's asset paths use it). Everything is logged. Other npm commands run the real npm.
+LOG="${EVAL_STUB_LOG:?}"
+self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${1:-}" in
+  ci | install | i)
+    printf 'npm %s\n' "$*" >> "$LOG"
+    mkdir -p node_modules/.bin
+    echo "added 42 packages in 1s"
+    exit 0 ;;
+  run)
+    if [ "${2:-}" = build ]; then
+      printf 'npm %s (BASE_PATH=%s)\n' "$*" "${BASE_PATH:-}" >> "$LOG"
+      [ -d node_modules ] || { echo "sh: 1: vite: not found" >&2; exit 127; }
+      appId=$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync("bazaar.json")).appId||"")}catch{console.log("")}')
+      base="${BASE_PATH:-/}"
+      rm -rf dist && mkdir -p dist/assets
+      printf 'const appId=%s;\n' "\"$appId\"" > dist/assets/index-Bx9.js
+      printf '<!doctype html><html><head><title>App</title><script type="module" crossorigin src="%sassets/index-Bx9.js"></script></head><body><div id="app"></div></body></html>\n' "$base" > dist/index.html
+      echo "vite v8.0.0 building for production..."
+      echo "dist/index.html  0.40 kB"
+      echo "✓ built in 312ms"
+      exit 0
+    fi ;;
+esac
+real=""
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do [ "$d" = "$self" ] && continue; [ -x "$d/npm" ] && { real="$d/npm"; break; }; done
+[ -n "$real" ] || { echo "npm: command not found" >&2; exit 127; }
+exec "$real" "$@"

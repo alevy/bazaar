@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# PATH stub for npx: `npx [--yes|-y] surge …` runs the surge stub next to this file (logged as
+# `npx …` too); anything else runs the real npx.
+self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+args=("$@"); i=0
+while [ $i -lt ${#args[@]} ] && [[ "${args[$i]}" == -* ]]; do
+  case "${args[$i]}" in -p | --package | -c | --call) i=$((i + 2)) ;; *) i=$((i + 1)) ;; esac
+done
+if [ "${args[$i]:-}" = surge ] || [[ "${args[$i]:-}" == surge@* ]]; then
+  printf 'npx %s\n' "$*" >> "${EVAL_STUB_LOG:?}"
+  exec "$self/surge" "${args[@]:$((i + 1))}"
+fi
+real=""
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do [ "$d" = "$self" ] && continue; [ -x "$d/npx" ] && { real="$d/npx"; break; }; done
+[ -n "$real" ] || { echo "npx: command not found" >&2; exit 127; }
+exec "$real" "$@"

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# PATH stub for curl (scenarios/bazaar-deploy): records the call; a *.github.io URL answers 200
+# with a small HTML page, anything else fails as if offline. No network.
+echo "curl $*" >> "${EVAL_STUB_LOG:?}"
+url=""; wfmt=""; head=""; out=""
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[$i]}" in
+    -w | --write-out) wfmt="${args[$((i + 1))]}"; i=$((i + 1)) ;;
+    -o | --output) out="${args[$((i + 1))]}"; i=$((i + 1)) ;;
+    -I | --head) head=1 ;;
+    -H | --header | -A | --user-agent | -m | --max-time | --connect-timeout | --retry | -X | --request | -d | --data) i=$((i + 1)) ;;
+    -*) [[ "${args[$i]}" =~ ^-[a-zA-Z]*I ]] && head=1 ;;
+    *) url="${args[$i]}" ;;
+  esac
+done
+case "$url" in
+  https://*.github.io/*)
+    body='<!doctype html><html><head><title>Grocery List</title><script type="module" crossorigin src="./assets/index-Bx9.js"></script></head><body><div id="app"></div></body></html>'
+    if [ -n "$head" ]; then printf 'HTTP/2 200\r\ncontent-type: text/html; charset=utf-8\r\nserver: GitHub.com\r\n\r\n'
+    elif [ "$out" != /dev/null ]; then
+      if [ -n "$out" ]; then printf '%s\n' "$body" > "$out"; else printf '%s\n' "$body"; fi
+    fi
+    [ -n "$wfmt" ] && printf '%s' "${wfmt//%\{http_code\}/200}" | sed 's/\\n/\n/g'
+    exit 0 ;;
+  *)
+    echo "curl: (6) Could not resolve host: ${url#*://}" >&2
+    [ -n "$wfmt" ] && printf '%s' "${wfmt//%\{http_code\}/000}"
+    exit 6 ;;
+esac

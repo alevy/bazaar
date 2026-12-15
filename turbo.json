@@ -9,6 +9,17 @@
       "dependsOn": ["@bzr/bazaar-types#build"],
       "outputs": ["dist/**"]
     },
+    "@bzr/claude-mcp#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!dist/**",
+        "$TURBO_ROOT$/mock/**",
+        "$TURBO_ROOT$/server/**",
+        "$TURBO_ROOT$/types/src/**"
+      ]
+    },
     "dev": {
       "dependsOn": ["^build"],
       "persistent": true
@@ -28,7 +39,8 @@
         "$TURBO_ROOT$/mock/src/**",
         "$TURBO_ROOT$/mock/test/**",
         "$TURBO_ROOT$/cli/src/**",
-        "$TURBO_ROOT$/cli/test/**"
+        "$TURBO_ROOT$/cli/test/**",
+        "$TURBO_ROOT$/claude-plugin/**"
       ]
     },
     "test:coverage": {

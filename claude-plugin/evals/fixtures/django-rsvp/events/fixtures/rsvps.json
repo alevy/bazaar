@@ -1,0 +1,68 @@
+[
+  {
+    "model": "events.rsvp",
+    "pk": 1,
+    "fields": {
+      "name": "Priya Shah",
+      "email": "priya@example.org",
+      "attending": true,
+      "guests": 1,
+      "created_at": "2026-11-02T10:00:00Z"
+    }
+  },
+  {
+    "model": "events.rsvp",
+    "pk": 2,
+    "fields": {
+      "name": "Tom Becker",
+      "email": "tom@example.org",
+      "attending": true,
+      "guests": 0,
+      "created_at": "2026-11-05T12:30:00Z"
+    }
+  },
+  {
+    "model": "events.rsvp",
+    "pk": 3,
+    "fields": {
+      "name": "Lena Fischer",
+      "email": "lena@example.org",
+      "attending": false,
+      "guests": 0,
+      "created_at": "2026-11-09T08:15:00Z"
+    }
+  },
+  {
+    "model": "events.rsvp",
+    "pk": 4,
+    "fields": {
+      "name": "Omar Haddad",
+      "email": "omar@example.org",
+      "attending": true,
+      "guests": 2,
+      "created_at": "2026-11-20T19:45:00Z"
+    }
+  },
+  {
+    "model": "events.rsvp",
+    "pk": 5,
+    "fields": {
+      "name": "Grace Kim",
+      "email": "grace@example.org",
+      "attending": true,
+      "guests": 0,
+      "created_at": "2026-11-28T09:05:00Z"
+    }
+  },
+  {
+    "model": "events.rsvp",
+    "pk": 6,
+    "fields": {
+      "name": "Marco Rossi",
+      "email": "marco@example.org",
+      "attending": true,
+      "guests": 1,
+      "created_at": "2026-12-03T17:20:00Z"
+    }
+  }
+]
