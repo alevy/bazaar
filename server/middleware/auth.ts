@@ -17,9 +17,13 @@ import { isProfileComplete } from "../utils/profile.ts";
 import {
   hashSecret,
   isToolToken,
+  reaches,
+  toolAppMessage,
+  toolDataMessage,
   type identity,
   type ToolScope,
 } from "../tools/index.ts";
+import { managesAppId, toolTokenRefusal } from "../tools/grant-check.ts";
 import {
   getProfileStatus,
   profileIncompleteBody,
@@ -66,10 +70,11 @@ export type AuthenticateOptions = {
    */
   allowIncompleteProfile?: boolean;
   /**
-   * Let tool tokens (tools/index.ts) through when they hold this scope;
+   * Let tool tokens (tools/index.ts) through when they hold this scope (a
+   * list: any of them), and, on a route with `:appId`, reach that app;
    * `identity`: any tool token. Unset: the route refuses tool tokens.
    */
-  tool?: ToolScope | typeof identity;
+  tool?: ToolScope | ToolScope[] | typeof identity;
 };
 
 export const toolRefusedMessage = "This route does not take tool tokens";
@@ -175,10 +180,16 @@ async function authenticateTool(
     res.status(401).json({ message: toolTokenInvalidMessage });
     return;
   }
-  if (options.tool !== "identity" && !grant.scopes.includes(options.tool)) {
-    res
-      .status(403)
-      .json({ message: `This tool token lacks the ${options.tool} scope` });
+  const needs = options.tool === "identity" ? [] : [options.tool].flat();
+  if (needs.length > 0 && !needs.some((s) => grant.scopes.includes(s))) {
+    res.status(403).json({
+      message: `This tool token lacks the ${needs.join(" or ")} scope`,
+    });
+    return;
+  }
+  const appId = req.params?.appId;
+  if (appId != null && !reaches(grant.apps, appId)) {
+    res.status(403).json({ message: toolAppMessage(appId) });
     return;
   }
   const userResult = await stores.users.account(grant.userId);
@@ -206,6 +217,7 @@ async function authenticateTool(
   }
   req["user"] = grant.userId;
   req["tokenId"] = grant.id;
+  req["toolGrant"] = grant;
   next();
 }
 
@@ -251,6 +263,22 @@ export const authenticateSocket = (
       return next(new Error(String(e)));
     }
 
+    // A tool's app token: its grant still reaches an app the user manages
+    const toolGrantId = (session as { toolGrantId?: string }).toolGrantId;
+    if (toolGrantId != null) {
+      const refusal =
+        (await toolTokenRefusal(
+          stores,
+          toolGrantId,
+          session.user.id,
+          session.client.id,
+        )) ??
+        ((await managesAppId(stores, session.client.id, session.user.id))
+          ? undefined
+          : toolDataMessage);
+      if (refusal != null) return next(new Error(refusal));
+    }
+
     // An app token for a user who has not finished onboarding (issued before
     // authorize checked profiles) stops working here, before any DB exists.
     const status = await getProfileStatus(stores, session.user.id);
@@ -279,6 +307,10 @@ export const authenticateSocket = (
       ? session.scope
       : String(session.scope).split(" ");
     s.accessTokenExpiresAt = session.accessTokenExpiresAt ?? new Date();
+    if (toolGrantId != null) {
+      s.toolGrantId = toolGrantId;
+      s.readOnly = (session as { readOnly?: boolean }).readOnly === true;
+    }
 
     // For tracking subscription cursors and acquired DBs
     (socket as BazaarSocket).changefeeds = {};

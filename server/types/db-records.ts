@@ -3,6 +3,7 @@
  */
 
 import type { FilterObject } from "@bzr/bazaar-types";
+import type { AppSelection } from "../tools/index.ts";
 import {
   GranteeType,
   PermissionType,
@@ -282,6 +283,10 @@ export interface SessionRecord {
   scope?: string[];
   userIp?: string;
   created?: Date;
+  /** Swapped for by a tool: the grant, checked on every use */
+  toolGrantId?: string;
+  /** A tool's with `data:read` only: socket reads only */
+  readOnly?: boolean;
 }
 
 /**
@@ -295,6 +300,8 @@ export interface ToolGrantRecord {
   /** A built-in tool client (`toolClients` in `server/tools/index.ts`) */
   clientId: string;
   scopes: string[];
+  /** The apps it reaches; absent: all the user's, new ones too */
+  apps?: AppSelection;
   /** What the tokens are for (RFC 8707 `resource`); the server's URL */
   resource?: string;
   /** Pending: the code's hash, PKCE challenge and redirect URI */

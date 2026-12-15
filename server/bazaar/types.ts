@@ -14,7 +14,12 @@ export type UserSummary = Pick<
 /** What an access token grants */
 export type SessionGrant = Pick<
   SessionRecord,
-  "userId" | "appId" | "scope" | "accessTokenExpiresAt"
+  | "userId"
+  | "appId"
+  | "scope"
+  | "accessTokenExpiresAt"
+  | "toolGrantId"
+  | "readOnly"
 >;
 
 export type UserStore = BazaarStores["users"];

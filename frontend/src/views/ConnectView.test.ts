@@ -45,13 +45,22 @@ describe("ConnectView", () => {
     vi.clearAllMocks();
   });
 
-  async function open() {
+  async function open(query = QUERY) {
     const location = { href: "" };
     Object.defineProperty(window, "location", {
       value: location,
       configurable: true,
     });
-    httpGet.mockResolvedValue({ data: { id: "bzr-cli", name: "Bazaar CLI" } });
+    httpGet.mockImplementation(async (url: string) =>
+      url === "/apps"
+        ? {
+            data: [
+              { id: "a1", name: "Recipes" },
+              { id: "a2", name: "Lists" },
+            ],
+          }
+        : { data: { id: "bzr-cli", name: "Bazaar CLI" } },
+    );
     httpPost.mockResolvedValue({
       data: { redirectURL: "http://127.0.0.1:5000/callback?code=x&state=s" },
     });
@@ -60,7 +69,7 @@ describe("ConnectView", () => {
       history: createMemoryHistory(),
       routes: [{ path: "/connect", component: ConnectView }],
     });
-    await router.push(`/connect?${QUERY}`);
+    await router.push(`/connect?${query}`);
     host = document.createElement("div");
     document.body.append(host);
     app = createApp(RouterView);
@@ -103,6 +112,47 @@ describe("ConnectView", () => {
       code_challenge_method: "S256",
     });
     expect(location.href).toBe("http://127.0.0.1:5000/callback?code=x&state=s");
+  });
+
+  const radio = (text: string) =>
+    [...host.querySelectorAll("label")]
+      .find((l) => l.textContent?.trim() === text)!
+      .querySelector("input")!;
+
+  it("sends only the apps chosen", async () => {
+    await open();
+    expect(radio("All your apps, new ones too").checked).toBe(true);
+    radio("Only these").click();
+    await flush();
+    radio("Lists").click();
+    await flush();
+    button("Allow").click();
+    await flush();
+    expect(httpPost.mock.calls[0]![1]).toMatchObject({
+      apps: { only: ["a2"] },
+    });
+  });
+
+  it("sends all apps except those chosen", async () => {
+    await open();
+    radio("All except these").click();
+    await flush();
+    radio("Recipes").click();
+    await flush();
+    button("Allow").click();
+    await flush();
+    expect(httpPost.mock.calls[0]![1]).toMatchObject({
+      apps: { except: ["a1"] },
+    });
+  });
+
+  it("says what a data scope adds, and what it still can't", async () => {
+    await open(
+      QUERY.replace("apps%3Aread+apps%3Awrite", "apps%3Aread+data%3Aread"),
+    );
+    const text = host.textContent ?? "";
+    expect(text).toContain("Read your apps' data, sharing and groups");
+    expect(text).toContain("Change your apps' data, change your account");
   });
 
   it("Cancel denies", async () => {

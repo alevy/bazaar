@@ -1,3 +1,4 @@
+import type { AppSelection } from "../tools/index.ts";
 import type express from "express";
 import type { AppData } from "../appdata/index.ts";
 import type { BazaarStores } from "../bazaar/stores.ts";
@@ -136,4 +137,15 @@ export interface ServerConfig {
   disconnectSockets?: (socketIds: string[]) => void;
   /** Close a user's sockets of a revoked app or token on this server. Set by `server()` */
   disconnectRevoked?: (revoked: RevokedSockets) => void | Promise<void>;
+  /**
+   * Close a user's sockets of app tokens a tool swapped for (its grant's,
+   * of apps `apps` no longer reaches when given; no grant: every grant's) on
+   * this server. Set by `server()`. Elsewhere each next event finds the
+   * grant changed (routes/api.ts)
+   */
+  disconnectToolSockets?: (
+    userId: string,
+    grantId?: string,
+    apps?: AppSelection,
+  ) => void;
 }

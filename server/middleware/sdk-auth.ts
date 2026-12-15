@@ -69,6 +69,12 @@ export const authenticateSdkRequest = function (
       return;
     }
 
+    // A tool's app token reaches the socket API only (tools/events.ts)
+    if ((session as { toolGrantId?: string }).toolGrantId != null) {
+      res.status(403).json({ message: toolSdkRestMessage });
+      return;
+    }
+
     await admit(
       config.stores,
       session.user.id,
@@ -79,6 +85,8 @@ export const authenticateSdkRequest = function (
     );
   };
 };
+
+export const toolSdkRestMessage = "Tool tokens reach the socket API only";
 
 /**
  * For a file's GET: the token of its URL (`files.getUrl`) in place of the

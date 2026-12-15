@@ -2,13 +2,14 @@
 import HandleText from "@/components/HandleText.vue";
 import LoadingIndicator from "@/components/LoadingIndicator.vue";
 import LogoIconSVG from "@/components/LogoIconSVG.vue";
+import ToolAppChoice from "@/components/ToolAppChoice.vue";
 import AvatarInitials from "@/components/AvatarInitials.vue";
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 import { getHttpErrorMessage, http } from "@/http";
 import { useStateStore } from "@/stores/state";
 import { logoutUtil } from "@/utils";
-import { toolScopeText } from "@/utils/tool-scopes";
+import { toolScopeText, type AppSelection } from "@/utils/tool-scopes";
 
 /**
  * Consent for a tool (the CLI) asking for a grant: OAuth 2.1 authorization
@@ -47,6 +48,20 @@ const redirectHost = computed(() => {
 const scopes = computed(() =>
   (query.scope ?? "").split(" ").filter((s) => s !== ""),
 );
+/** What it can't, given what it asks */
+const cannot = computed(() => {
+  const data = scopes.value.includes("data:write")
+    ? ""
+    : scopes.value.includes("data:read")
+      ? "change your apps' data, "
+      : "see or change your apps' data, ";
+  const text = `${data}change your account, send mail or sell as you, or set app fees.`;
+  return text[0]!.toUpperCase() + text.slice(1);
+});
+
+/** The user's apps, to choose which the tool reaches */
+const apps = ref<{ id: string; name: string }[]>([]);
+const selection = ref<AppSelection | undefined>();
 
 void (async () => {
   try {
@@ -59,12 +74,20 @@ void (async () => {
     error.value = getHttpErrorMessage(e);
   }
 })();
+void (async () => {
+  try {
+    apps.value = (await http.get("/apps")).data;
+  } catch {
+    // Then it gets all apps, as it would with none chosen
+  }
+})();
 
 async function answer(allow: boolean) {
   busy.value = true;
   try {
     const res = await http.post("/tools/authorize", {
       ...query,
+      ...(selection.value != null && { apps: selection.value }),
       ...(allow ? {} : { deny: true }),
     });
     // The server built it from the client's allowed redirect URI
@@ -131,10 +154,14 @@ async function answer(allow: boolean) {
             </li>
           </ul>
           <div class="pt-1 text-strong">It can't</div>
-          <p class="text-muted">
-            See or change your apps' data, change your account, or set app fees.
-          </p>
+          <p class="text-muted">{{ cannot }}</p>
         </div>
+        <ToolAppChoice
+          v-if="apps.length > 0"
+          v-model="selection"
+          :apps="apps"
+          name="connect-apps"
+        />
         <div class="flex gap-2">
           <button
             class="btn flex-1"

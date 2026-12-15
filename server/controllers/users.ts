@@ -205,7 +205,7 @@ export const updateMyself = createRestHandler(
  */
 export const logoutEverywhere = createRestHandler(
   {},
-  async ({ userId, stores, res }) => {
+  async ({ userId, stores, config, res }) => {
     const user = sendResultOr404(
       res,
       await stores.users.account(userId),
@@ -220,6 +220,7 @@ export const logoutEverywhere = createRestHandler(
     if (sendResult(res, await stores.toolGrants.deleteOf(userId)) === null) {
       return;
     }
+    config.disconnectToolSockets?.(userId);
     res.status(204).end();
   },
 );

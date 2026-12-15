@@ -251,7 +251,7 @@ for (const { factory, name } of getDbCases()) {
         expect(plain.get("error")).toBe("invalid_request");
         const scope = await consent(jwt, {
           code_challenge: challenge,
-          scope: "apps:read data:write",
+          scope: "apps:read files:write",
         });
         expect(scope.get("error")).toBe("invalid_scope");
         expect(scope.get("code")).toBeNull();
@@ -459,7 +459,12 @@ for (const { factory, name } of getDbCases()) {
           token_endpoint: `${issuer}/api/v1/tools/token`,
           revocation_endpoint: `${issuer}/api/v1/tools/revoke`,
           code_challenge_methods_supported: ["S256"],
-          scopes_supported: ["apps:read", "apps:write"],
+          scopes_supported: [
+            "apps:read",
+            "apps:write",
+            "data:read",
+            "data:write",
+          ],
           authorization_response_iss_parameter_supported: true,
         });
       });

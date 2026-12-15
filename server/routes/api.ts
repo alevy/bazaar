@@ -97,6 +97,12 @@ import type {
   ApiCallback,
 } from "../types/index.ts";
 import { categorizeSocketEvent } from "../audit/categories.ts";
+import {
+  toolEventMessage,
+  toolEvents,
+  toolReadOnlyMessage,
+} from "../tools/events.ts";
+import { toolTokenRefusal } from "../tools/grant-check.ts";
 import { resolveAuditRetention } from "../audit/retention.ts";
 import { apiLogger } from "../logger.ts";
 import { socketEventsTotal } from "../metrics.ts";
@@ -107,6 +113,42 @@ export const ioEvents = function (config: ServerConfig) {
     void socket.join(socket.userId);
 
     const events = new Set<string>();
+
+    // A tool's app token: only its events (tools/events.ts), writes only
+    // with data:write, and only while its grant holds (each event)
+    if (socket.toolGrantId != null) {
+      const grantId = socket.toolGrantId;
+      socket.use((packet: unknown[], next: (err?: Error) => void) => {
+        const event = packet[0];
+        const callback = packet[2] as ApiCallback;
+        if (typeof event !== "string") return;
+        const refuse = (message: string) => {
+          if (typeof callback === "function") {
+            callback({ error: { type: ErrorTypes.NoPermission, message } });
+          }
+        };
+        const kind = Object.hasOwn(toolEvents, event)
+          ? toolEvents[event]
+          : undefined;
+        if (kind == null) return refuse(toolEventMessage(event));
+        if (kind === "write" && socket.readOnly === true) {
+          return refuse(toolReadOnlyMessage(event));
+        }
+        void toolTokenRefusal(
+          config.stores,
+          grantId,
+          socket.userId,
+          socket.appId,
+        ).then(
+          (refusal) => {
+            if (refusal == null) return next();
+            refuse(refusal);
+            socket.conn.close();
+          },
+          () => refuse("Internal error"),
+        );
+      });
+    }
 
     // Enforce request limits and collect stats
     socket.use((packet: unknown[], next: (err?: Error) => void) => {

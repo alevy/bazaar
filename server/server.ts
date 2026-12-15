@@ -24,6 +24,7 @@ import { errorHandler } from "./middleware/error.ts";
 import { authenticateSocket } from "./middleware/auth.ts";
 import { ioEvents } from "./routes/api.ts";
 import type { BazaarSocket } from "./types/api.ts";
+import { reaches } from "./tools/index.ts";
 import { linkRouter } from "./routes/links.ts";
 import { envType } from "./utils/names.ts";
 import { httpLogger, httpLogSerializers } from "./logger.ts";
@@ -260,6 +261,20 @@ export const server = function (config: ServerConfig): http.Server {
         if (socket?.appId !== appId) return false;
         const token = (socket.handshake.auth as Record<string, string>).token;
         return accessToken === undefined || token === accessToken;
+      }),
+    );
+  };
+  config.disconnectToolSockets = (userId, grantId, apps) => {
+    const ids = [...(io.sockets.adapter.rooms.get(`user:${userId}`) ?? [])];
+    disconnect(
+      ids.filter((id) => {
+        const socket = io.sockets.sockets.get(id) as unknown as
+          BazaarSocket | undefined;
+        return (
+          socket?.toolGrantId != null &&
+          (grantId == null || socket.toolGrantId === grantId) &&
+          (apps == null || !reaches(apps, socket.appId))
+        );
       }),
     );
   };
