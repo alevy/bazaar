@@ -16,7 +16,7 @@ Generated from the executable specs (`server/tests/*-spec/rules.ts`, `ARCHITECTU
 - **A filter or orderBy key is at most 256 characters.** Longer: a socket event answers `BadRequest`, `filter: a key can be at most 256 characters` (or `orderBy: …`).
 - **A filter in a payload has at most 200 terms** (`maxFilterTerms`): keys, operators and `$containsAny` values; `$in` values and the IDs a token stands for don't count. More: `BadRequest`, `filter can have at most 200 terms`.
 - **A malformed request isn't an error of ours.** A body that doesn't parse, or a malformed URL: 400 `{ message: "Invalid request" }`. Too large: 413 `{ message: "The request is too large" }`. A multer or multipart error on an upload (wrong field name, malformed form): 400 `{ message: "Invalid request" }`. None of these mails support. Other unexpected errors do, at most one email an hour per server: the first at once, the rest of that hour in one summary at its end (count, first and last time per message, a few in full). Nothing is dropped. A failing email provider doesn't take the server down.
-- **Rate limits count per user and app, in memory, per server** (`server/limits/constants.ts`). Every Socket.IO event: 1200 per minute per event. Email: 100 recipients per hour, 300 per day, whichever event sends it. SDK REST files: 300 uploads and 300 replaces per hour, 1000 downloads and 5 GB downloaded per hour. Past a limit a socket event answers `RequestLimit` and SDK REST a 429 `{ type: RequestLimit, message }` with `Retry-After`; a notification or permission grant goes on without its email. The deployment may add monthly limits on a user's API calls and downloads (`Limits.apiCallLimit`, `Limits.downloadLimit`); without limits there are none. The other limits only log and count (`rate_limit_exceeded_total`) and refuse nothing unless the server runs with `RATE_LIMITS=enforce`.
+- **Rate limits count per user and app, in memory, per server** (`server/limits/constants.ts`). Every Socket.IO event: 1200 per minute per event. Email: 100 recipients per hour, 300 per day, whichever event sends it. Push: 1000 recipients per hour, 5000 per day. SDK REST files: 300 uploads and 300 replaces per hour, 1000 downloads and 5 GB downloaded per hour. Past a limit a socket event answers `RequestLimit` and SDK REST a 429 `{ type: RequestLimit, message }` with `Retry-After`; a notification or permission grant goes on without its email or push. The deployment may add monthly limits on a user's API calls and downloads (`Limits.apiCallLimit`, `Limits.downloadLimit`); without limits there are none. The other limits only log and count (`rate_limit_exceeded_total`) and refuse nothing unless the server runs with `RATE_LIMITS=enforce`.
 - **A socket holds at most 1000 subscriptions** (`maxSubscriptionsPerSocket`), of any kind, and a user's sockets for one app at most 2000 together, per server (`maxSubscriptionsPerUser`, in memory). Enforced whatever `RATE_LIMITS` says. More answer `RequestLimit` until some are closed.
 - **Socket events need no ack.** A call without one still runs and gets its audit row. Numeric event names are dropped.
 - **Storage quota is enforced on writes: DB storage on insert, update and replace, and on creating a collection or table, blob storage on file upload and replace**, against the limit the deployment gives the owner (`Limits.storageLimit`, `Limits.appStoragePool`); refused with `Limits.refusals.storage` (core: "You have reached your storage limit. Delete data to make room."). Without limits there is none.
@@ -728,12 +728,30 @@ Team routes answer by team, caller and action as the table says, and change the 
 
 | Event | Description |
 |---|---|
-| `v1:notifications:create` | Create a notification for any recipient; emails only related ones (below) |
+| `v1:notifications:create` | Create a notification for any recipient; pushes it to their devices, emails only related ones (below). Optional `url`: a path in the app (`/…`, not `//`), stored and pushed |
 | `v1:notifications:list` | List own notifications |
 | `v1:notifications:subscribe` | Subscribe to real-time notification changes |
 | `v1:notifications:unsubscribe` | Cancel a subscription |
 | `v1:notifications:hide` | Hide a notification |
 | `v1:notifications:delete` | Delete a notification |
+
+**Push (Socket.IO):**
+
+| Event | Description |
+|---|---|
+| `v1:push:key` | The server's VAPID public key, to subscribe a device with |
+| `v1:push:subscribe` | Save this device's `PushSubscription` (`{endpoint, keys: {p256dh, auth}}`) for the user and app |
+| `v1:push:unsubscribe` | Forget a device (`{endpoint}`) |
+
+All three refused without push set up (`VAPID_*`): BadRequest "Push notifications aren't set up on this server". An endpoint must be `https` on a browser push service (`api/push.ts` `pushHosts`), else BadRequest "Not a push service endpoint". Bazaar posts nowhere else. An endpoint belongs to one user: subscribing it removes it from whoever had it (a shared device gets the last user's pushes). At most 10 devices per user and app; a new one drops the oldest.
+
+Every stored notification, from `v1:notifications:create` or a permission grant (`createNotification`), is pushed to the recipient's devices for its app, unless they turned push off for it. The push carries `{id, appId, appName, senderId, senderName, message, url, ts}`, encrypted for the device (RFC 8291), `Urgency: high`, kept 24 h for an offline device. Each recipient counts against the push rate limit (1000 per hour, 5000 per day, per sender and app); past it the notification stands without its push. A device the push service calls gone (404, 410) is deleted. Revoking the app's authorization deletes the user's devices for it.
+
+**Recipient settings, per app:** dashboard, email, push; all on until the recipient changes them, and only they can, on the dashboard (REST below). Apps can neither read nor change them.
+
+- Dashboard off: `GET /notifications/` leaves the app's notifications out. The app still lists them (`v1:notifications:list`).
+- Email off: no email from the app reaches them: notification emails, permission emails and `v1:email:*` skip them. The sender isn't told (same reply, same rate limit count).
+- Push off: nothing pushed; the devices stay subscribed.
 
 **Email (Socket.IO):**
 
@@ -772,17 +790,20 @@ Each recipient counts against the email rate limit (100 per hour, 300 per day, p
 |---|---|---|---|
 | `GET` | `/notifications/` | JWT | List own notifications, without hidden ones |
 | `PUT` | `/notifications/:notificationId` | JWT | Hide a notification |
+| `GET` | `/notifications/settings/:appId` | JWT | Own channels for the app, `{dashboard, email, push, pushDevices}` |
+| `PUT` | `/notifications/settings/:appId` | JWT | Set some of `{dashboard, email, push}`; the others stay. 404 "App does not exist" |
 
 ### Constraints
 
 - User CANNOT list or modify other users' notifications
 - User CANNOT send emails to non-existent users
-- Recipients can't block senders or apps. Sharing a permission, contact requests and org invites still email whoever they name, with fixed texts.
+- Recipients can turn off an app's email, push or dashboard listing, not single senders. Contact requests and org invites aren't an app's and still email whoever they name, with fixed texts. Permission emails carry the granter's message to any grantee, related or not.
 
 ### Gaps
 
 - No REST endpoint to create or delete notifications
 - No REST endpoint to send email
+- No settings for an app the recipient never used: the dashboard lists apps they signed in to. Invite emails (`invite-only`) reach people who can't turn them off yet
 
 ---
 

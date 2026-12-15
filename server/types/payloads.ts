@@ -204,11 +204,19 @@ export type NotificationsCreatePayload = {
   recipientId: string;
   sendMessage?: SendNotification;
   message: string;
+  url?: string;
 };
 
 export type NotificationsHidePayload = { notificationId: string };
 
 export type NotificationsDeletePayload = NotificationsHidePayload;
+
+export type PushSubscribePayload = {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+};
+
+export type PushUnsubscribePayload = { endpoint: string };
 
 // ---------------------------------------------------------------------------
 // Users

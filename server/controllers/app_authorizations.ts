@@ -85,6 +85,16 @@ export const deleteAppAuthorizations = createRestHandler(
       ) === null
     )
       return;
+    // Its pushes stop with it
+    if (
+      sendResult(
+        res,
+        await stores.pushSubscriptions.deleteOf(userId, {
+          appId: authorization.appId,
+        }),
+      ) === null
+    )
+      return;
     if (sendResult(res, await stores.appAuths.delete(authorization)) === null)
       return;
     await closeRevoked(config, { userId, appId: authorization.appId });

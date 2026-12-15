@@ -24,6 +24,11 @@ import { migrateBazaar } from "@bzr/bazaar-server/db/lifecycle/migrate.ts";
 import { mockWatchdog } from "@bzr/bazaar-server/utils/watchdog.ts";
 import { createApiUsage } from "@bzr/bazaar-server/utils/api-usage.ts";
 import { envType } from "@bzr/bazaar-server/utils/names.ts";
+import { pushFromEnv } from "@bzr/bazaar-server/push/env.ts";
+import {
+  createWebPushSender,
+  generateVapidKeys,
+} from "@bzr/bazaar-server/push/webpush.ts";
 import { mockEmail } from "@bzr/bazaar-server/email/mock.ts";
 import { getFsBlobStore } from "@bzr/bazaar-server/blob/fs.ts";
 import type { ServerConfig } from "@bzr/bazaar-server/types/config.ts";
@@ -165,6 +170,8 @@ export async function runMock(options: {
     watchdog: mockWatchdog(),
     apiUsage: createApiUsage(stores, 5000),
     email: mockEmail,
+    // Real pushes, to the app's devices: VAPID_* or a key pair per start
+    push: mockPush(),
     jwtPublicKey: `-----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsjtaLeuUhM+1iV3zQHh/
 AO8Ehu7i7c/Gk+McK0nXs8ieAlSIbAZKpFU/7/SQM+mNVOlvjih1kqVZrjrVpOj5
@@ -221,5 +228,14 @@ iQ+PUkbhBV9el/zBNrWLtA==
     console.log(`Redirect URIs are ${args.redirectUris.join(", ")}`);
     console.log(`Use any email to sign up / log in (no code required)`);
     console.log(``);
+  });
+}
+
+function mockPush() {
+  const fromEnv = pushFromEnv(process.env);
+  if (fromEnv.success && fromEnv.value) return fromEnv.value;
+  return createWebPushSender({
+    ...generateVapidKeys(),
+    subject: "mailto:bazaar@example.test",
   });
 }

@@ -1042,6 +1042,29 @@ export class API {
     );
   }
 
+  /** The server's VAPID public key, base64url */
+  async pushKey() {
+    return this.asyncEmit<{ data: string }>(this.version + ":push:key", {});
+  }
+
+  /** Sends this device's push subscription to Bazaar */
+  async pushSubscribe(subscription: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) {
+    return this.asyncEmit<BazaarMessage>(
+      this.version + ":push:subscribe",
+      subscription,
+    );
+  }
+
+  /** Stops pushes to this device */
+  async pushUnsubscribe(endpoint: string) {
+    return this.asyncEmit<BazaarMessage>(this.version + ":push:unsubscribe", {
+      endpoint,
+    });
+  }
+
   //
   // Social API
   //

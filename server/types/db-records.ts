@@ -196,6 +196,30 @@ export interface NotificationRecord {
   message: string;
   ts: Date;
   hidden: boolean;
+  /** Path in the app a click opens, e.g. on a push */
+  url?: string;
+}
+
+/** notification_settings: the recipient's channels for an app. No row: all on */
+export interface NotificationSettingsRecord {
+  id: string;
+  userId: string;
+  appId: string;
+  /** Shown on the Bazaar dashboard */
+  dashboard: boolean;
+  email: boolean;
+  push: boolean;
+}
+
+/** push_subscriptions: a user's device that gets an app's pushes */
+export interface PushSubscriptionRecord {
+  id: string;
+  userId: string;
+  appId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  createdAt: Date;
 }
 
 /** products: indexed on sellerId and [sellerId, appId] */

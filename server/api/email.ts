@@ -9,6 +9,7 @@ import { rateLimitNames } from "../limits/constants.ts";
 import type { BazaarStores } from "../bazaar/stores.ts";
 import type { UserSummary } from "../bazaar/types.ts";
 import { unrelated } from "../utils/related.ts";
+import { takingEmail } from "../utils/notification-settings.ts";
 // Handlers cannot use arrow functions since `this` wouldn't point to the Socket instance
 
 import Joi from "joi";
@@ -242,7 +243,7 @@ export const emailSendMessage = function (config: ServerConfig) {
     }
 
     // Senders pass `limits().mayEmail` (senderMayEmail), recipientsRelated and
-    // the email rate limit. Recipients can't block senders or apps yet.
+    // the email rate limit. Recipients can turn off email per app.
 
     const { from, replyTo } = await resolveEmailSender(
       myUser,
@@ -251,7 +252,15 @@ export const emailSendMessage = function (config: ServerConfig) {
     );
 
     // One email per recipient, so recipients don't see each other's address
-    for (const u of targetUsers) {
+    // Skipping who turned email off for this app; the sender isn't told
+    const taking = new Set(
+      await takingEmail(
+        stores,
+        socket.appId,
+        targetUsers.map((u) => u.id),
+      ),
+    );
+    for (const u of targetUsers.filter((u) => taking.has(u.id))) {
       const emailOptions: SendEmailOptions = {
         from,
         ...(replyTo ? { replyTo } : {}),
@@ -395,7 +404,15 @@ export const emailSendCalendarInvite = function (config: ServerConfig) {
     const subject = `Invitation: ${eventName} @ ${startTs.toString()} (${myUser.name})`;
     // Same event for everyone; each invite names only its recipient
     const uid = uuidv7();
-    for (const u of targetUsers) {
+    // Skipping who turned email off for this app; the sender isn't told
+    const taking = new Set(
+      await takingEmail(
+        stores,
+        socket.appId,
+        targetUsers.map((u) => u.id),
+      ),
+    );
+    for (const u of targetUsers.filter((u) => taking.has(u.id))) {
       const ics =
         `BEGIN:VCALENDAR\n` +
         `VERSION:2.0\n` +

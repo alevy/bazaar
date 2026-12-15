@@ -15,6 +15,7 @@ import {
 } from "@/utils";
 import PageHeader from "@/components/PageHeader.vue";
 import AvatarInitials from "@/components/AvatarInitials.vue";
+import AppNotifications from "@/components/AppNotifications.vue";
 
 const store = useStateStore();
 const route = useRoute();
@@ -153,6 +154,8 @@ async function deleteSession(sessionId: string) {
           </div>
           <p v-else class="text-sm opacity-60">No data</p>
         </BaseCard>
+
+        <AppNotifications :app-id="app.id" />
 
         <BaseCard title="Sessions" heading-level="h2">
           <template v-if="app.sessions && app.sessions.length > 0">

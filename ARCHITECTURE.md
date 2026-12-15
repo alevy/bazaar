@@ -169,7 +169,9 @@ All tables below live in the **bazaar system database**, not in per-app database
 | `connection_requests` | Pending mutual connection requests |
 | `granted_permissions` | Index of permissions granted to a user/team across all apps (indexed by `granteeId` + `appId`). The actual access control record lives in the app DB's `_permissions` collection; this is a lookup index. |
 | `links` | Sharing links across all apps (indexed by `ownerId` + `appId`). Per-app storage would require iterating every app DB to list a user's links. |
-| `notifications` | User notifications (in-app) |
+| `notifications` | User notifications (in-app), stored with the recipient; each insert is also pushed to their devices (`push/deliver.ts`) |
+| `notification_settings` | A recipient's channels per app (dashboard, email, push); no row: all on |
+| `push_subscriptions` | A user's devices per app for Web Push (endpoint and keys from `PushSubscription`). An endpoint belongs to one user: subscribing it again removes it from whoever had it. Gone (404/410) on a push: deleted. Dropped when the user revokes the app |
 | `sent_emails` | Log of sent emails |
 | `api_usage` | API calls per user, UTC month, app and app DB owner (null: no app DB, or failed). Counted in memory by `utils/api-usage.ts`, added every minute; `lastAt` is the latest flush that added calls (the dashboard's apps list sorts by it). The same module refuses calls past the monthly allowance, from each user's month read again every minute. Kept for good: the dashboard's API calls page shows every month |
 | `bytes_served` | File bytes downloaded per user, UTC month, app and app DB owner. A 304, HEAD or refused download adds nothing. Counted in memory by `utils/bytes-served.ts`, added every minute; the monthly download limit and the dashboard (`GET /users/api-usage`) read the user's month from it. Rows from before downloads counted against the downloader have no `userId`, are counted for no one and stay where they are on a move. `bytes_served_total` in `/metrics` has the server's total |
@@ -257,6 +259,7 @@ Each seam has a spec in `server/tests/<seam>-spec/`. `rules.ts` is what a human 
 Nothing in core names a host or address of its own; the env does:
 
 - `EMAIL_FROM`: sender of the instance's emails (invites, join requests, notifications). `USER_EMAIL_FROM`: sender of emails users send through `v1:email:*` without a verified org domain, Reply-To the user. Both required unless `EMAIL_PROVIDER=mock` (`email/env.ts`).
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (base64url P-256 pair), `VAPID_SUBJECT` (`mailto:` or `https:` URL push services may contact): Web Push (`push/env.ts`). None set: no push (`v1:push:*` refused). Every server of a deployment needs the same pair: a push goes out from the sender's server to devices subscribed with the key they got. The mock makes a pair per start unless set.
 - `DASHBOARD_URL`: linked in invite and join request emails; without it they say "Open the dashboard".
 - `SUPPORT_EMAIL`: named in the product limit error; without it the error names no one.
 - Dashboard (build time): `VITE_TERMS_URL`, `VITE_PRIVACY_URL` (the terms line under sign-in; hidden without both), `VITE_OG_IMAGE` (absolute URL for link previews; default `/og.png`).

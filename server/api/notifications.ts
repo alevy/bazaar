@@ -7,6 +7,8 @@ import { ErrorTypes, dbErrorToApiError } from "../errors/api.ts";
 import { rateLimitNames } from "../limits/constants.ts";
 import { sendNotificationValidation } from "../errors/validation.ts";
 import { debugPrefix } from "../utils/names.ts";
+import { takingEmail } from "../utils/notification-settings.ts";
+import { pushNotification } from "../push/deliver.ts";
 import type { FilterObject } from "@bzr/bazaar-types";
 import type {
   NotificationsListPayload,
@@ -34,6 +36,10 @@ const notificationsCreateSchema = Joi.object({
   recipientId: Joi.string().required(),
   sendMessage: sendNotificationValidation.default("never"),
   message: Joi.string().max(250).required(),
+  // A path in the app, e.g. "/chats/42": what a click on its push opens
+  url: Joi.string()
+    .max(500)
+    .pattern(/^\/(?![/\\])/),
 });
 
 const notificationIdSchema = Joi.object({
@@ -126,7 +132,7 @@ export const notificationsCreate =
   createBazaarHandler<NotificationsCreatePayload>(
     { schema: notificationsCreateSchema, event: "notifications:create" },
     async ({ value, socket, stores, config, callback }) => {
-      const { recipientId, sendMessage, message } = value;
+      const { recipientId, sendMessage, message, url } = value;
 
       const getUserResult = await stores.users.getById(recipientId);
       if (!getUserResult.success) {
@@ -154,6 +160,7 @@ export const notificationsCreate =
         message: message,
         ts: new Date(),
         hidden: false,
+        ...(url != null ? { url } : {}),
       };
 
       // Stored with the recipient
@@ -168,6 +175,11 @@ export const notificationsCreate =
         return;
       }
       notification.id = insertResult.value;
+      await pushNotification(
+        config,
+        notification as NotificationRecord,
+        socket.userId,
+      );
 
       // Send email
       let sendEmail = sendMessage === "always";
@@ -185,6 +197,11 @@ export const notificationsCreate =
           otherUser.id,
         ]);
         sendEmail = out.success && out.value.length === 0;
+      }
+      // Not to a recipient who turned email off for this app
+      if (sendEmail) {
+        const taking = await takingEmail(stores, socket.appId, [otherUser.id]);
+        sendEmail = taking.length === 1;
       }
       // The notification stands without its email, like when sending fails
       if (

@@ -43,7 +43,7 @@ export { TablesAPI } from "./api/tables.js";
 export { PermissionsAPI } from "./api/permissions.js";
 export { SocialAPI } from "./api/social.js";
 export { BazaarContext } from "./api/context.js";
-export { NotificationsAPI } from "./api/notifications.js";
+export { NotificationsAPI, PushAPI } from "./api/notifications.js";
 export { OrganizationsAPI } from "./api/organizations.js";
 export { MarketAPI, MonetizationAPI } from "./api/market.js";
 export { FilesAPI } from "./api/files.js";
@@ -82,6 +82,7 @@ export type {
   SharingNotification,
   Notification,
   CreateNotification,
+  PushPayload,
   FilterObject,
   FilterComparison,
   OrderBy,
@@ -157,7 +158,7 @@ export class BazaarApp {
    * Access to the notifications API
    * @alpha
    */
-  private notifications: NotificationsAPI;
+  notifications: NotificationsAPI;
 
   /**
    * Access to the social API

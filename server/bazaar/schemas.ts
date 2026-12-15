@@ -19,6 +19,8 @@ import type {
   GrantedPermissionRecord,
   LinkRecord,
   NotificationRecord,
+  NotificationSettingsRecord,
+  PushSubscriptionRecord,
   ProductRecord,
   PurchaseRecord,
   AppAuthRecord,
@@ -135,6 +137,22 @@ export const bazaarTableSchemas: Record<string, ColumnDef[]> = {
     message: req("string"),
     ts: req("datetime"),
     hidden: def("boolean", false),
+    url: opt("string"),
+  }),
+  [n.notification_settings]: columns<NotificationSettingsRecord>({
+    userId: req("string"),
+    appId: req("string"),
+    dashboard: def("boolean", true),
+    email: def("boolean", true),
+    push: def("boolean", true),
+  }),
+  [n.push_subscriptions]: columns<PushSubscriptionRecord>({
+    userId: req("string"),
+    appId: req("string"),
+    endpoint: req("string"),
+    p256dh: req("string"),
+    auth: req("string"),
+    createdAt: req("datetime"),
   }),
   [n.sent_emails]: columns<SentEmailRecord>({
     senderId: req("string"),
@@ -286,6 +304,13 @@ export const bazaarTableIndices: Record<string, IndexSpec[]> = {
   [n.links]: [{ name: "ownerApp", columns: ["ownerId", "appId"] }],
   [n.notifications]: [
     { name: "recipientApp", columns: ["recipientId", "appId"] },
+  ],
+  [n.notification_settings]: [
+    { name: "userApp", columns: ["userId", "appId"], unique: true },
+  ],
+  [n.push_subscriptions]: [
+    { name: "userApp", columns: ["userId", "appId"] },
+    { name: "endpoint", columns: ["endpoint"] },
   ],
   [n.sent_emails]: [
     { name: "senderApp", columns: ["senderId", "appId"] },

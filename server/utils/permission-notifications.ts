@@ -3,6 +3,7 @@ import type { ServerConfig } from "../types/config.ts";
 import type { TeamRecord } from "../types/db-records.ts";
 import { resolveOwnerDisplayName } from "./display-names.ts";
 import { sendNotificationEmails } from "./notification-emails.ts";
+import { pushNotification } from "../push/deliver.ts";
 
 export interface NotifyPermissionGrantedParams {
   stores: BazaarStores;
@@ -49,14 +50,22 @@ export async function notifyPermissionGranted(
   if (notification.createNotification) {
     for (const uId of allUsers) {
       // Stored with the recipient
-      await stores.notifications.insert({
+      const record = {
         recipientId: uId,
         senderId: ownerId,
         appId,
         message,
         ts: new Date(),
         hidden: false,
-      });
+      };
+      const inserted = await stores.notifications.insert(record);
+      if (inserted.success) {
+        await pushNotification(
+          config,
+          { ...record, id: inserted.value },
+          callerId,
+        );
+      }
     }
   }
 

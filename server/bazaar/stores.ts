@@ -27,6 +27,8 @@ import type {
   GrantedPermissionRecord,
   LinkRecord,
   NotificationRecord,
+  NotificationSettingsRecord,
+  PushSubscriptionRecord,
   ProductRecord,
   PurchaseRecord,
   AppAuthRecord,
@@ -161,6 +163,14 @@ const requests = owned<ConnectionRequest, "userId">(
 const notifications = owned<NotificationRecord, "recipientId">(
   "notifications",
   "recipientId",
+);
+const notificationSettings = owned<NotificationSettingsRecord, "userId">(
+  "notificationSettings",
+  "userId",
+);
+const pushSubscriptions = owned<PushSubscriptionRecord, "userId">(
+  "pushSubscriptions",
+  "userId",
 );
 const grants = owned<GrantedPermissionRecord, "granteeId">(
   "grantedPermissions",
@@ -347,6 +357,24 @@ const defs = {
     update: notifications.update,
     delete: notifications.delete,
     subscribe: notifications.subscribe,
+  },
+  notificationSettings: {
+    of: notificationSettings.of,
+    insert: notificationSettings.insert,
+    update: notificationSettings.update,
+  },
+  pushSubscriptions: {
+    of: pushSubscriptions.of,
+    insert: pushSubscriptions.insert,
+    delete: pushSubscriptions.delete,
+    deleteOf: pushSubscriptions.deleteOf,
+    /** Delete a device's subscriptions, whoever they're of */
+    deleteEndpoint: fromAll(async (ctx, endpoint: string): Rows<never> => {
+      const deleted = await ctx.local.pushSubscriptions.deleteAll({
+        filter: { endpoint },
+      });
+      return deleted.success ? ok([]) : deleted;
+    }),
   },
   grantedPermissions: {
     getById: grants.getById,

@@ -260,6 +260,8 @@ export type Notification = {
   /** ISO 8601 */
   ts: string;
   hidden: boolean;
+  /** Path in the app a click opens */
+  url?: string;
 };
 
 /** Not part of the public API. @hidden */
@@ -267,6 +269,22 @@ export type CreateNotification = {
   recipientId: string;
   sendMessage?: SendNotification;
   message: string;
+  /** Path in the app a click on its push opens, e.g. "/chats/42" */
+  url?: string;
+};
+
+/** What a push carries to the app's service worker */
+export type PushPayload = {
+  /** The notification's ID */
+  id: string;
+  appId: string;
+  appName?: string;
+  senderId: string;
+  senderName?: string;
+  message: string;
+  url?: string;
+  /** ISO 8601 */
+  ts: string;
 };
 
 // ── Links ────────────────────────────────────────────────────────────

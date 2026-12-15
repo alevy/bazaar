@@ -688,6 +688,41 @@ for (const t of testCases) {
         ]);
       });
 
+      test("a recipient who turned this app's email off is skipped, unseen by the sender", async () => {
+        await ctx().db.insertOne(collectionNames.users, {
+          id: personalUserId,
+          name: "Personal User",
+          handle: "personal",
+          email: "personal@example.com",
+        });
+        await ctx().db.insertOne(collectionNames.notification_settings, {
+          userId: personalUserId,
+          appId,
+          dashboard: true,
+          email: false,
+          push: true,
+        });
+        const sent = spy();
+        expect(
+          await send(emailSendMessage, {
+            toUserIds: [userIdOther, personalUserId],
+            subject: "Hi",
+            text: "Hello",
+          }),
+        ).toStrictEqual({ message: "Email sent successfully." });
+        expect(sent.mock.calls.map(([o]) => o.to[0]?.email)).toEqual([
+          "userIdOther@bazaar.test",
+        ]);
+        sent.mockClear();
+        expect(
+          await send(emailSendCalendarInvite, {
+            ...invite,
+            userIds: [personalUserId],
+          }),
+        ).toStrictEqual({ message: "Event email sent successfully." });
+        expect(sent).not.toHaveBeenCalled();
+      });
+
       test("each invite names only its recipient and the organizer", async () => {
         await ctx().db.insertOne(collectionNames.users, {
           id: personalUserId,

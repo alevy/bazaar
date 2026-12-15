@@ -50,6 +50,7 @@ import {
   notificationsList,
   notificationsSubscribe,
 } from "../api/notifications.ts";
+import { pushKey, pushSubscribe, pushUnsubscribe } from "../api/push.ts";
 import { organizationsGet, organizationsList } from "../api/organizations.ts";
 import { teamsList } from "../api/teams.ts";
 import {
@@ -298,6 +299,9 @@ export const ioEvents = function (config: ServerConfig) {
     on("v1:notifications:list", notificationsList(config));
     on("v1:notifications:hide", notificationsHide(config));
     on("v1:notifications:delete", notificationsDelete(config));
+    on("v1:push:key", pushKey(config));
+    on("v1:push:subscribe", pushSubscribe(config));
+    on("v1:push:unsubscribe", pushUnsubscribe(config));
 
     //
     // Social API
