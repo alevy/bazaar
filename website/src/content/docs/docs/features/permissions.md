@@ -112,7 +112,7 @@ type SharingNotification = {
 Only users who use your app or know the sharing user (a connected contact, or someone in a team or org with them) are notified. Others get the permission without a word. To reach them, use a [sharing link](#sharing-links).
 
 :::note[Deprecated]
-`createNotification` and `sendMessage` still work. Instead of `createNotification: false`, leave the argument out. `sendMessage` emails the target user: `SendNotification.ALWAYS`, `NEVER`, or `INVITE_ONLY` (only if they don't use your app). With `sendMessage` set, a notification is only created with `createNotification: true`. Emails count toward a limit of 100 recipients an hour and 300 a day per user and app.
+Instead of `createNotification: false`, leave the argument out. `sendMessage` has no effect: sharing no longer sends emails. With `sendMessage` set, a notification is only created with `createNotification: true`.
 :::
 
 ### List Permissions

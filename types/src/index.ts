@@ -40,7 +40,7 @@ export enum OrderByType {
   DESC = "desc",
 }
 
-/** @deprecated Only for the deprecated `sendMessage` of {@link SharingNotification}. */
+/** @deprecated Sharing no longer sends emails. */
 export enum SendNotification {
   INVITE_ONLY = "invite-only",
   ALWAYS = "always",
@@ -261,8 +261,8 @@ export type SharingNotification = {
    */
   createNotification?: boolean;
   /**
-   * @deprecated Emails the grantees. To invite someone who doesn't use your
-   * app, share a link. When set, `createNotification` defaults to `false`.
+   * @deprecated Has no effect: sharing no longer sends emails. To invite
+   * someone who doesn't use your app, share a link.
    */
   sendMessage?: SendNotification;
 };

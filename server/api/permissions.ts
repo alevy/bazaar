@@ -48,7 +48,8 @@ const permissionsCreateSchema = Joi.object<PermissionsCreatePayload>({
     message: Joi.string().max(250),
     path: appPathValidation,
     push: Joi.boolean(),
-    // Deprecated; always sent by SDKs before `path` and `push`
+    // Deprecated; always sent by SDKs before `path` and `push`. `sendMessage`
+    // no longer emails
     createNotification: Joi.boolean(),
     sendMessage: sendNotificationValidation,
   }),

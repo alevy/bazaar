@@ -1548,63 +1548,19 @@ for (const t of testCases) {
         [{ createNotification: false, sendMessage: "never" }, 0],
         [{ createNotification: false, message: "Hi" }, 0],
         [{ sendMessage: "never" }, 0],
+        [{ createNotification: true, sendMessage: "always" }, 1],
         [{ sendMessage: "always" }, 0],
-      ])("as before with the deprecated fields: %j", async (old, count) => {
-        expect((await grant(old)).created).toHaveLength(count);
-      });
-    });
-
-    describe("emails for a granted permission", () => {
-      /** Grants to a user; who was emailed */
-      const grant = async (granteeId: string, sendMessage: string) => {
-        const { serverConfig } = ctx();
-        const sent = vi.spyOn(serverConfig.email, "sendBzrEmail").mockClear();
-        const res = await new Promise<{ error?: unknown }>((resolve) => {
-          void permissionsCreate(serverConfig).call(
-            socketOwner,
-            {
-              permission: {
-                collectionName: collectionName1,
-                granteeType: "user",
-                granteeId,
-                types: ["read"],
-                filter: { id: sendMessage },
-              },
-              notification: { sendMessage },
-            },
-            resolve,
-          );
-        });
-        expect(res.error).toBeUndefined();
-        return sent.mock.calls.map(([to]) => to);
-      };
-      const connect = () =>
-        ctx().db.insertOne(collectionNames.contacts, {
-          userId: userIdOwner,
-          contactUserId: userId3,
-          connected: true,
-        });
-      afterEach(() => {
-        vi.restoreAllMocks();
-      });
-
-      test("always: a user of the app, a connected contact, no stranger", async () => {
-        expect(await grant(userIdOther, "always")).toEqual([
-          "userIdOther@bazaar.test",
-        ]);
-        expect(await grant(userId3, "always")).toEqual([]);
-        await connect();
-        expect(await grant(userId3, "always")).toEqual(["userId3@bazaar.test"]);
-      });
-
-      test("invite-only: only who doesn't use the app, no stranger", async () => {
-        expect(await grant(userIdOther, "invite-only")).toEqual([]);
-        expect(await grant(userId3, "invite-only")).toEqual([]);
-        await connect();
-        expect(await grant(userId3, "invite-only")).toEqual([
-          "userId3@bazaar.test",
-        ]);
-      });
+      ])(
+        "the deprecated fields create as before, email no one: %j",
+        async (old, count) => {
+          const emailed = vi
+            .spyOn(ctx().serverConfig.email, "sendBzrEmail")
+            .mockClear();
+          expect((await grant(old)).created).toHaveLength(count);
+          expect(emailed).not.toHaveBeenCalled();
+          emailed.mockRestore();
+        },
+      );
     });
   });
 }
