@@ -4,6 +4,7 @@ packages:
   - "server"
   - "mock"
   - "cli"
+  - "mcp"
   - "frontend"
   - "brand"
   - "website"
