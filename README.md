@@ -20,8 +20,9 @@ pnpm workspaces + Turbo.
 | `types/`          | `@bzr/bazaar-types`          | Types shared by SDK and server. Published, Apache 2.0                            |
 | `brand/`          | `@bzr/brand`                 | Logos, icons, design files, shared Tailwind/DaisyUI styling                      |
 | `website/`        | `@bzr/website`               | Marketing site and docs (Astro + Starlight, docs in `website/src/content/docs/`) |
-| `cli/`            | `@bzr/bazaar-cli`            | `bzr`: mock server for developing apps locally (`bzr mock`), and a real Bazaar from the terminal (`bzr login`, `bzr apps`). Published, bundles mock and server |
+| `cli/`            | `@bzr/bazaar-cli`            | `bzr`: mock server for developing apps locally (`bzr mock`), a real Bazaar from the terminal (`bzr login`, `bzr apps`), and its tools for MCP clients (`bzr mcp`). Published, bundles mock, server and MCP tools |
 | `mock/`           | `@bzr/bazaar-mock`           | Mock server, run by `bzr mock` and the cloud. Not published (deprecated on npm)   |
+| `mcp/`            | `@bzr/bazaar-mcp`            | The Bazaar tools for MCP clients (Claude and others): served at `/mcp` by the server, and over stdio by `bzr mcp`. Not published (bundled into the CLI), Apache 2.0 |
 
 `docs/adr/` holds architecture decision records.
 
