@@ -25,8 +25,10 @@ import {
   toolDataMessage,
   pkcePattern,
   s256,
+  clientKey,
+  knownClient,
+  registerClient,
   toolClient,
-  toolClients,
   toolScopes,
 } from "../tools/index.ts";
 import { inUse, managesAppId } from "../tools/grant-check.ts";
@@ -44,16 +46,53 @@ export function serverUrl(config: ServerConfig, req: Request): string {
 const str = (v: unknown): string | undefined =>
   typeof v === "string" && v !== "" ? v : undefined;
 
+/** The MCP endpoint (mcp.ts): tool tokens may be for it too (RFC 8707 `resource`) */
+export const mcpPath = "/mcp";
+
 /** The client's name, if it may receive codes at `redirect_uri` (consent page) */
 export const getToolClient =
-  () =>
+  (config: ServerConfig) =>
   (req: Request, res: Response): void => {
-    const found = toolClient(req.params.clientId, req.query.redirect_uri);
+    const found = toolClient(
+      req.params.clientId,
+      req.query.redirect_uri,
+      clientKey(config.jwtPrivateKey),
+    );
     if ("error" in found) {
       res.status(400).json({ message: found.error });
       return;
     }
-    res.json({ id: found.client.id, name: found.client.name });
+    res.json({
+      id: found.client.id,
+      name: found.client.name,
+      // The client named itself: the consent page says so
+      registered: found.client.registered === true,
+    });
+  };
+
+/** RFC 7591 dynamic registration, for MCP clients: a client ID, nothing stored */
+export const registerToolClient =
+  (config: ServerConfig) =>
+  (req: Request, res: Response): void => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const got = registerClient(body, clientKey(config.jwtPrivateKey));
+    if ("error" in got) {
+      res
+        .status(400)
+        .json({ error: got.error, error_description: got.description });
+      return;
+    }
+    // Public clients with PKCE only: whatever was asked, no secret (RFC 7591 3.2.1)
+    res.status(201).json({
+      client_id: got.clientId,
+      client_id_issued_at: Math.floor(Date.now() / 1000),
+      client_name: got.name,
+      redirect_uris: got.redirectUris,
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+      scope: toolScopes.join(" "),
+    });
   };
 
 /**
@@ -64,7 +103,11 @@ export const authorizeTool = createRestHandler(
   {},
   async ({ userId, stores, config, req, res }) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const found = toolClient(body.client_id, body.redirect_uri);
+    const found = toolClient(
+      body.client_id,
+      body.redirect_uri,
+      clientKey(config.jwtPrivateKey),
+    );
     // Never redirect where the client may not receive codes
     if ("error" in found) {
       res.status(400).json({ message: found.error });
@@ -111,9 +154,13 @@ export const authorizeTool = createRestHandler(
       });
       return;
     }
-    const resource = str(body.resource);
-    if (resource != null && resource.replace(/\/+$/, "") !== url) {
-      back({ error: "invalid_target", error_description: `Not ${url}` });
+    // This server's API, or its MCP endpoint; a token works for both
+    const resource = str(body.resource)?.replace(/\/+$/, "") ?? url;
+    if (resource !== url && resource !== url + mcpPath) {
+      back({
+        error: "invalid_target",
+        error_description: `Not ${url} or ${url}${mcpPath}`,
+      });
       return;
     }
     const apps = parseAppSelection(body.apps);
@@ -144,7 +191,7 @@ export const authorizeTool = createRestHandler(
       clientId: found.client.id,
       scopes,
       ...(apps != null && { apps }),
-      resource: url,
+      resource,
       codeHash: hashSecret(code),
       codeChallenge: challenge,
       redirectUri: body.redirect_uri as string,
@@ -227,7 +274,10 @@ export const toolToken =
     const body = (req.body ?? {}) as Record<string, unknown>;
     const stores = config.stores;
     const clientId = str(body.client_id);
-    if (clientId == null || !Object.hasOwn(toolClients, clientId)) {
+    if (
+      clientId == null ||
+      knownClient(clientId, clientKey(config.jwtPrivateKey)) == null
+    ) {
       oauthError(res, "invalid_client", "Unknown client_id");
       return;
     }
@@ -345,14 +395,16 @@ export const revokeToolToken =
 /** The user's grants in use (pending, run-out and idle-too-long ones left out) */
 export const listToolGrants = createRestHandler(
   {},
-  async ({ userId, stores, res }) => {
+  async ({ userId, stores, config, res }) => {
     const mine = sendResult(res, await stores.toolGrants.of(userId));
     if (mine === null) return;
     res.json(
       mine.filter(inUse).map((g) => ({
         id: g.id,
         clientId: g.clientId,
-        clientName: toolClients[g.clientId]?.name ?? g.clientId,
+        clientName:
+          knownClient(g.clientId, clientKey(config.jwtPrivateKey))?.name ??
+          g.clientId,
         scopes: g.scopes,
         apps: g.apps ?? { except: [] },
         createdAt: g.createdAt,
@@ -493,6 +545,7 @@ export const toolAuthServerMetadata =
       authorization_endpoint: `${url}/connect`,
       token_endpoint: `${url}/api/v1/tools/token`,
       revocation_endpoint: `${url}/api/v1/tools/revoke`,
+      registration_endpoint: `${url}/api/v1/tools/register`,
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
@@ -500,5 +553,19 @@ export const toolAuthServerMetadata =
       revocation_endpoint_auth_methods_supported: ["none"],
       authorization_response_iss_parameter_supported: true,
       scopes_supported: toolScopes,
+    });
+  };
+
+/** RFC 9728: where MCP clients find how to get a token for /mcp */
+export const mcpResourceMetadata =
+  (config: ServerConfig) =>
+  (req: Request, res: Response): void => {
+    const url = serverUrl(config, req);
+    res.json({
+      resource: url + mcpPath,
+      authorization_servers: [url],
+      scopes_supported: toolScopes,
+      bearer_methods_supported: ["header"],
+      resource_name: "Bazaar",
     });
   };

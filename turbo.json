@@ -28,7 +28,18 @@
         "$TURBO_ROOT$/mock/src/**",
         "$TURBO_ROOT$/mock/test/**",
         "$TURBO_ROOT$/cli/src/**",
-        "$TURBO_ROOT$/cli/test/**"
+        "$TURBO_ROOT$/cli/test/**",
+        "$TURBO_ROOT$/mcp/src/**",
+        "$TURBO_ROOT$/mcp/test/**"
+      ]
+    },
+    "@bzr/bazaar-mcp#test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/mock/src/**",
+        "$TURBO_ROOT$/server/**",
+        "$TURBO_ROOT$/types/src/**"
       ]
     },
     "test:coverage": {

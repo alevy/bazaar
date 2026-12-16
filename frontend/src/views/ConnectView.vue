@@ -39,6 +39,8 @@ const query = Object.fromEntries(
 ) as Record<string, string>;
 
 const clientName = ref("");
+/** The client registered itself, so its name is its own word */
+const registered = ref(false);
 const error = ref("");
 const busy = ref(false);
 
@@ -82,6 +84,7 @@ void (async () => {
       { params: { redirect_uri: query.redirect_uri } },
     );
     clientName.value = res.data.name;
+    registered.value = res.data.registered === true;
   } catch (e) {
     error.value = getHttpErrorMessage(e);
   }
@@ -132,7 +135,9 @@ async function answer(allow: boolean) {
         <p class="-mt-1.5 text-sm text-muted">
           Running on
           <span class="font-mono text-strong">{{ redirectHost }}</span>. Allow
-          only if you just started it.
+          only if you just started it<template v-if="registered"
+            >: Bazaar can't confirm the name, only where it runs</template
+          >.
         </p>
         <div
           v-if="store.info.handle"

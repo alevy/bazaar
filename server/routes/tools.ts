@@ -7,6 +7,7 @@ import {
   deleteToolGrant,
   getToolClient,
   listToolGrants,
+  registerToolClient,
   revokeToolToken,
   toolAppToken,
   toolToken,
@@ -17,7 +18,8 @@ import {
 export const toolRouter = (config: ServerConfig): express.Router => {
   const router = express.Router();
   // The tool's side: no login, the code, verifier or token is the proof
-  router.get("/clients/:clientId", getToolClient());
+  router.get("/clients/:clientId", getToolClient(config));
+  router.post("/register", registerToolClient(config));
   router.post("/token", toolToken(config));
   router.post("/revoke", revokeToolToken(config));
   // A tool with a data scope swaps its token for an app token

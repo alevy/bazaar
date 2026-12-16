@@ -240,7 +240,11 @@ for (const { factory, name } of getDbCases()) {
         const client = await request(httpServer).get(
           `/api/v1/tools/clients/bzr-cli?redirect_uri=${encodeURIComponent(REDIRECT)}`,
         );
-        expect(client.body).toEqual({ id: "bzr-cli", name: "Bazaar CLI" });
+        expect(client.body).toEqual({
+          id: "bzr-cli",
+          name: "Bazaar CLI",
+          registered: false,
+        });
 
         expect((await consent(jwt)).get("error")).toBe("invalid_request");
         const { challenge } = pkce();
@@ -459,6 +463,7 @@ for (const { factory, name } of getDbCases()) {
           token_endpoint: `${issuer}/api/v1/tools/token`,
           revocation_endpoint: `${issuer}/api/v1/tools/revoke`,
           code_challenge_methods_supported: ["S256"],
+          registration_endpoint: `${issuer}/api/v1/tools/register`,
           scopes_supported: [
             "apps:read",
             "apps:write",

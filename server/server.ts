@@ -16,7 +16,12 @@ import { appRouter } from "./routes/apps.ts";
 import { databaseRouter } from "./routes/databases.ts";
 import { sessionRouter } from "./routes/sessions.ts";
 import { toolRouter } from "./routes/tools.ts";
-import { toolAuthServerMetadata } from "./controllers/tools.ts";
+import {
+  mcpPath,
+  mcpResourceMetadata,
+  toolAuthServerMetadata,
+} from "./controllers/tools.ts";
+import { mcpRouter } from "./routes/mcp.ts";
 import { appAuthorizationRouter } from "./routes/app_authorizations.ts";
 import { loginRouter } from "./routes/login.ts";
 import { workosAuthRouter } from "./routes/workos-auth.ts";
@@ -163,6 +168,14 @@ export const server = function (config: ServerConfig): http.Server {
     "/.well-known/oauth-authorization-server",
     toolAuthServerMetadata(config),
   );
+  // RFC 9728, and the MCP tools it's for (routes/mcp.ts)
+  for (const path of ["", mcpPath]) {
+    app.get(
+      `/.well-known/oauth-protected-resource${path}`,
+      mcpResourceMetadata(config),
+    );
+  }
+  app.use(mcpPath, mcpRouter(config));
 
   app.use(
     history({
