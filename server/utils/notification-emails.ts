@@ -3,7 +3,6 @@ import type { BazaarStores } from "../bazaar/stores.ts";
 import type { ServerConfig } from "../types/config.ts";
 import { rateLimitNames } from "../limits/constants.ts";
 import { debugPrefix } from "./names.ts";
-import { takingEmail } from "./notification-settings.ts";
 
 const debugEmail = debug(debugPrefix + "email");
 const debugApi = debug(debugPrefix + "api");
@@ -26,8 +25,6 @@ export interface SendNotificationEmailsParams {
  * - "always"      → email all userIds
  * - "invite-only" → email only users who have NOT authorized the app
  * - "never"       → no emails
- *
- * Never to a user who turned email off for the app.
  */
 export async function sendNotificationEmails(
   params: SendNotificationEmailsParams,
@@ -57,7 +54,6 @@ export async function sendNotificationEmails(
     }
   }
 
-  emailUsers = await takingEmail(stores, appId, emailUsers);
   const summaries = await stores.users.getMany(emailUsers);
   for (const uId of emailUsers) {
     const user = summaries.success ? summaries.value.get(uId) : undefined;

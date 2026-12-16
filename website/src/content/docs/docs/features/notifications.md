@@ -35,7 +35,7 @@ await bzr.notifications.create({
 | A message, a reply, "It's your turn", "Alex shared a list with you" | `true` |
 | A like, a new follower, "Alex accepted your invite" | `false` |
 
-For each app, recipients can turn off push and email on their Bazaar dashboard (the app's page under "Apps you use"). Your app isn't told.
+For each app, recipients can turn off push on their Bazaar dashboard (the app's page under "Apps you use"). Your app isn't told.
 
 To reach someone, they must use your app or know the sender: a connected contact, or someone in a team or org with them. For anyone else nothing is created, and `create` still succeeds, so you can't tell. To invite them, share a [link](/docs/features/permissions/#sharing-links).
 

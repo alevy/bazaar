@@ -1,7 +1,7 @@
 import type { ServerConfig } from "../types/config.ts";
 import type { NotificationRecord } from "../types/db-records.ts";
 import { rateLimitNames } from "../limits/constants.ts";
-import { channelsFor } from "../utils/notification-settings.ts";
+import { takesPush } from "../utils/notification-settings.ts";
 import { publicUser } from "../utils/shown.ts";
 import { apiLogger } from "../logger.ts";
 
@@ -37,8 +37,8 @@ export async function pushNotification(
     filter: { appId },
   });
   if (!devices.success || devices.value.length === 0) return;
-  const channels = await channelsFor(stores, recipientId, appId);
-  if (!channels.success || !channels.value.push) return;
+  const takes = await takesPush(stores, recipientId, appId);
+  if (!takes.success || !takes.value) return;
   if (config.watchdog.inc(rateLimitNames.push, callerId, appId) !== null) {
     return;
   }

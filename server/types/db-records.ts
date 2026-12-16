@@ -200,12 +200,11 @@ export interface NotificationRecord {
   path?: string;
 }
 
-/** notification_settings: the channels a recipient takes an app on. No row: all on */
+/** notification_settings: whether a recipient takes an app's pushes. No row: yes */
 export interface NotificationSettingsRecord {
   id: string;
   userId: string;
   appId: string;
-  email: boolean;
   push: boolean;
 }
 

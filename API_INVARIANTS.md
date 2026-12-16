@@ -749,11 +749,7 @@ A stored notification, from `v1:notifications:create` (unless `push: false`) or 
 
 **Only related senders notify** (`server/utils/related.ts`, the rule emails have, below): in an app the recipient uses, anyone; in others, only themselves, a connected contact who trusts the sender, or a member of a team or org with the sender. Otherwise `v1:notifications:create` stores and pushes nothing and answers the same, so the sender can't tell; a permission grant (sender: the granting user) creates no notification and no email for that grantee.
 
-**Recipient settings, per app:** email and push, on until turned off. Only the recipient changes them, on the dashboard (REST below). Apps can neither read nor change them. Stored in `notification_settings`.
-
-- Email off: no email from the app reaches them: notification emails, permission emails and `v1:email:*` skip them. The sender isn't told (same reply).
-- Push off: nothing pushed; the devices stay subscribed.
-- Either way the notification is created: listed in the app and on the dashboard.
+**Recipient setting, per app:** push, on until turned off. Only the recipient changes it, on the dashboard (REST below). Apps can neither read nor change it. Stored in `notification_settings`. Off: nothing is pushed, the devices stay subscribed, and the notification is still created: listed in the app and on the dashboard.
 
 **Email (Socket.IO):**
 
@@ -793,20 +789,20 @@ Each recipient counts against the email rate limit (100 per hour, 300 per day, p
 | `GET` | `/notifications/` | JWT | List own notifications, without hidden ones |
 | `PUT` | `/notifications/:notificationId` | JWT | Hide a notification |
 | `PUT` | `/notifications` | JWT | Hide own notifications of an app up to a time, `{appId, until}`; later ones stay |
-| `GET` | `/notifications/settings/:appId` | JWT | Own settings for the app, `{email, push, pushDevices}` |
-| `PUT` | `/notifications/settings/:appId` | JWT | Turn `{email?, push?}` on or off; the other stays. 404 "App does not exist" |
+| `GET` | `/notifications/settings/:appId` | JWT | Own settings for the app, `{push, pushDevices}` |
+| `PUT` | `/notifications/settings/:appId` | JWT | Turn the app's pushes on or off, `{push}`. 404 "App does not exist" |
 
 ### Constraints
 
 - User CANNOT list or modify other users' notifications
 - User CANNOT send emails to non-existent users
-- Recipients can turn off an app's email and push; they can't block single senders. Contact requests and org invites aren't an app's and still email whoever they name, with fixed texts.
+- Recipients can turn off an app's pushes, not its emails, and can't block single senders. Contact requests and org invites email whoever they name, with fixed texts.
 
 ### Gaps
 
 - No REST endpoint to create or delete notifications
 - No REST endpoint to send email
-- No settings for an app the recipient never used: the dashboard lists apps they signed in to. People they know can still email them through it (permission grants, `email:*`)
+- No settings for an app the recipient never used: the dashboard lists apps they signed in to. People they know can still notify them through it
 
 ---
 

@@ -12,9 +12,9 @@ vi.mock("@/http", () => ({
 
 import AppNotifications from "./AppNotifications.vue";
 
-it("shows the app's push and email, and turns one off", async () => {
-  get.mockResolvedValue({ data: { email: true, push: true, pushDevices: 2 } });
-  put.mockResolvedValue({ data: { email: false, push: true } });
+it("shows the app's push setting and turns it off", async () => {
+  get.mockResolvedValue({ data: { push: true, pushDevices: 2 } });
+  put.mockResolvedValue({});
   const wrapper = mount(AppNotifications, {
     props: { appId: "app1" },
     global: { plugins: [createPinia()] },
@@ -23,15 +23,12 @@ it("shows the app's push and email, and turns one off", async () => {
   expect(get).toHaveBeenCalledWith("/notifications/settings/app1");
   expect(wrapper.text()).toContain("2 devices");
 
-  const email = wrapper.get<HTMLInputElement>("#notify-email");
-  expect(email.element.checked).toBe(true);
-  await email.setValue(false);
+  const push = wrapper.get<HTMLInputElement>("#notify-push");
+  expect(push.element.checked).toBe(true);
+  await push.setValue(false);
   await flushPromises();
   expect(put).toHaveBeenCalledWith("/notifications/settings/app1", {
-    email: false,
+    push: false,
   });
-  expect(email.element.checked).toBe(false);
-  expect(wrapper.get<HTMLInputElement>("#notify-push").element.checked).toBe(
-    true,
-  );
+  expect(push.element.checked).toBe(false);
 });

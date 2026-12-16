@@ -6,11 +6,7 @@ import {
   sendResultOr404,
 } from "./handler-factory.ts";
 import { publicUser } from "../utils/shown.ts";
-import {
-  channelsFor,
-  setChannels,
-  type NotificationChannels,
-} from "../utils/notification-settings.ts";
+import { setPush, takesPush } from "../utils/notification-settings.ts";
 
 /**
  * List the user's notifications, without hidden ones
@@ -140,28 +136,29 @@ export const hideAppNotifications = createRestHandler<{
   },
 );
 
-export type NotificationSettings = NotificationChannels & {
+export type NotificationSettings = {
+  push: boolean;
   /** Devices that get the app's pushes */
   pushDevices: number;
 };
 
 /**
- * Your channels for an app's notifications, and its devices
+ * Whether you take an app's pushes, and the devices that get them
  * Request param is appId
  */
 export const getNotificationSettings = createRestHandler(
   {},
   async ({ userId, stores, req, res }) => {
     const appId = req.params.appId!;
-    const channels = sendResult(res, await channelsFor(stores, userId, appId));
-    if (channels === null) return;
+    const push = sendResult(res, await takesPush(stores, userId, appId));
+    if (push === null) return;
     const devices = sendResult(
       res,
       await stores.pushSubscriptions.of(userId, { filter: { appId } }),
     );
     if (devices === null) return;
     const settings: NotificationSettings = {
-      ...channels,
+      push,
       pushDevices: devices.length,
     };
     res.send(settings);
@@ -169,15 +166,13 @@ export const getNotificationSettings = createRestHandler(
 );
 
 /**
- * Turn an app's email or push on or off; the other stays
- * Request param is appId, body is {email?, push?}
+ * Turn an app's pushes on or off
+ * Request param is appId, body is {push}
  */
-export const setNotificationSettings = createRestHandler<
-  Partial<NotificationChannels>
->(
-  {
-    schema: Joi.object({ email: Joi.boolean(), push: Joi.boolean() }).min(1),
-  },
+export const setNotificationSettings = createRestHandler<{
+  push: boolean;
+}>(
+  { schema: Joi.object({ push: Joi.boolean().required() }) },
   async ({ value, userId, stores, req, res }) => {
     const appId = req.params.appId!;
     const app = sendResultOr404(
@@ -188,9 +183,9 @@ export const setNotificationSettings = createRestHandler<
     if (app === null) return;
     const saved = sendResult(
       res,
-      await setChannels(stores, userId, appId, value),
+      await setPush(stores, userId, appId, value.push),
     );
     if (saved === null) return;
-    res.send(saved);
+    res.status(204).send();
   },
 );

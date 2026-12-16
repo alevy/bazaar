@@ -412,7 +412,6 @@ for (const t of getDbCases()) {
       await ctx().db.insertOne(collectionNames.notification_settings, {
         userId: recipientId,
         appId,
-        email: true,
         push: false,
       });
       await call(notificationsCreate, senderId, { recipientId, message: "Hi" });
@@ -507,51 +506,25 @@ for (const t of getDbCases()) {
         httpServer.close();
       });
 
-      test("all on by default; set one channel, the others stay", async () => {
+      test("push is on by default, and can be turned off and on", async () => {
         await subscribe(recipientId, 1);
         const path = `/api/v1/notifications/settings/${appId}`;
-        expect(
+        const settings = async () =>
           (
             await request(httpServer)
               .get(path)
               .set("Authorization", jwt())
               .expect(200)
-          ).body,
-        ).toEqual({
-          email: true,
-          push: true,
-          pushDevices: 1,
-        });
-
-        expect(
-          (
-            await request(httpServer)
-              .put(path)
-              .set("Authorization", jwt())
-              .send({ push: false })
-              .expect(200)
-          ).body,
-        ).toEqual({
-          email: true,
-          push: false,
-        });
-        await request(httpServer)
-          .put(path)
-          .set("Authorization", jwt())
-          .send({ email: false })
-          .expect(200);
-        expect(
-          (
-            await request(httpServer)
-              .get(path)
-              .set("Authorization", jwt())
-              .expect(200)
-          ).body,
-        ).toEqual({
-          email: false,
-          push: false,
-          pushDevices: 1,
-        });
+          ).body;
+        expect(await settings()).toEqual({ push: true, pushDevices: 1 });
+        for (const push of [false, true]) {
+          await request(httpServer)
+            .put(path)
+            .set("Authorization", jwt())
+            .send({ push })
+            .expect(204);
+          expect(await settings()).toEqual({ push, pushDevices: 1 });
+        }
       });
 
       test("refuses an unknown app and an empty change", async () => {

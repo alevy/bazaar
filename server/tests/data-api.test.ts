@@ -1542,16 +1542,6 @@ for (const t of testCases) {
           "userId3@bazaar.test",
         ]);
       });
-
-      test("not to a grantee who turned the app's email off", async () => {
-        await ctx().db.insertOne(collectionNames.notification_settings, {
-          userId: userIdOther,
-          appId,
-          email: false,
-          push: true,
-        });
-        expect(await grant(userIdOther, "always")).toEqual([]);
-      });
     });
   });
 }
