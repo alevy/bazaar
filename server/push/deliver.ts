@@ -13,7 +13,7 @@ export interface PushPayload {
   senderId: string;
   senderName?: string;
   message: string;
-  url?: string;
+  path?: string;
   ts: string;
 }
 
@@ -57,7 +57,7 @@ export async function pushNotification(
         ? publicUser(sender.value).name
         : undefined,
     message: notification.message,
-    url: notification.url,
+    path: notification.path,
     ts: notification.ts.toISOString(),
   };
   const body = JSON.stringify(payload);

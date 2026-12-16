@@ -196,24 +196,17 @@ export interface NotificationRecord {
   message: string;
   ts: Date;
   hidden: boolean;
-  /** Path in the app a click opens, e.g. on a push */
-  url?: string;
+  /** Path in the app a click opens */
+  path?: string;
 }
 
-/**
- * notification_settings: what a recipient takes from an app, or from all
- * apps (`appId` "*"). No row: all on, from the default senders
- */
+/** notification_settings: the channels a recipient takes an app on. No row: all on */
 export interface NotificationSettingsRecord {
   id: string;
   userId: string;
   appId: string;
-  /** Shown on the Bazaar dashboard */
-  dashboard: boolean;
   email: boolean;
   push: boolean;
-  /** Whose notifications: "known" for people they know; unset is the default */
-  from?: "anyone" | "known" | null;
 }
 
 /** push_subscriptions: a user's device that gets an app's pushes */

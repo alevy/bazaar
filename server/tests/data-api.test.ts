@@ -130,7 +130,7 @@ for (const t of testCases) {
           invites: [],
         }),
       );
-      // Signed in to the app, so they take its notifications from anyone
+      // Signed in to the app, so anyone in it can notify them
       unwrap(
         await db.insertOne(collectionNames.app_authorizations, {
           appId,

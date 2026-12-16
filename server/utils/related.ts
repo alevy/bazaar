@@ -4,31 +4,6 @@ import { ok, err, type Result } from "../types/result.ts";
 import { dbErrorToApiError } from "../errors/api.ts";
 
 /**
- * Whether `recipientId` knows `senderId`: they are the sender, a contact who
- * trusts the sender, or in a team or org with the sender
- */
-export async function knows(
-  stores: BazaarStores,
-  senderId: string,
-  recipientId: string,
-): Promise<Result<boolean, ApiError>> {
-  if (recipientId === senderId) return ok(true);
-  const teams = await stores.teams.memberOf(senderId);
-  if (!teams.success) {
-    return err(dbErrorToApiError(teams.error, "Error looking up teams"));
-  }
-  if (
-    teams.value.some((t) => [...t.admins, ...t.members].includes(recipientId))
-  )
-    return ok(true);
-  const contact = await stores.contacts.between(senderId, recipientId);
-  if (!contact.success) {
-    return err(dbErrorToApiError(contact.error, "Error looking up contact"));
-  }
-  return ok(contact.value?.connected === true);
-}
-
-/**
  * Of `recipientIds`, the ones `senderId` may not email through `appId`.
  * A recipient is related, so may be emailed, when they are the sender, a
  * contact who trusts the sender, in a team or org with the sender, or a user
@@ -64,4 +39,19 @@ export async function unrelated(
     out.push(id);
   }
   return ok(out);
+}
+
+/**
+ * Whether `recipientId` gets notifications from `senderId` through `appId`:
+ * only when related (above), so strangers can't reach people who don't use
+ * the app. A failed lookup counts as no.
+ */
+export async function reaches(
+  stores: BazaarStores,
+  senderId: string,
+  appId: string,
+  recipientId: string,
+): Promise<boolean> {
+  const out = await unrelated(stores, senderId, appId, [recipientId]);
+  return out.success && out.value.length === 0;
 }

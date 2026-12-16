@@ -66,5 +66,40 @@ for (const { factory, name } of getDbCases()) {
 
       expect(await list()).toEqual(["n2"]);
     });
+
+    it("hides an app's notifications up to the newest the user saw", async () => {
+      const db = bazaarDb(ctx().dbs);
+      const add = (id: string, appId: string, ts: string, to = userId) =>
+        db.insertOne(collectionNames.notifications, {
+          id,
+          recipientId: to,
+          appId,
+          senderId: userId,
+          message: id,
+          ts: new Date(ts),
+          hidden: false,
+        });
+      await add("c1", "chat", "2026-01-01T10:00:00.000Z");
+      await add("c2", "chat", "2026-01-01T10:00:00.123Z");
+      await add("c3", "chat", "2026-01-01T10:00:00.124Z");
+      await add("o1", "other", "2026-01-01T09:00:00.000Z");
+      await add("x1", "chat", "2026-01-01T09:00:00.000Z", "someone-else");
+
+      await request(httpServer)
+        .put("/api/v1/notifications")
+        .set("Authorization", jwt())
+        .send({ appId: "chat", until: "2026-01-01T10:00:00.123Z" })
+        .expect(204);
+
+      expect((await list()).sort()).toEqual(["c3", "n2", "o1"]);
+      const theirs = await db.getOne(collectionNames.notifications, "x1");
+      expect(theirs.success && theirs.value).toMatchObject({ hidden: false });
+
+      await request(httpServer)
+        .put("/api/v1/notifications")
+        .set("Authorization", jwt())
+        .send({ appId: "chat" })
+        .expect(400);
+    });
   });
 }

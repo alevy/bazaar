@@ -4,29 +4,18 @@ import { getHttpErrorMessage, http } from "@/http";
 import { useStateStore } from "@/stores/state";
 import { ref } from "vue";
 
-type Channel = "dashboard" | "email" | "push";
-type From = "anyone" | "known";
-/** How the user takes an app's notifications */
-interface Settings extends Record<Channel, boolean> {
-  from: From;
-  /** Off for all apps is off here too */
-  allApps: Record<Channel, boolean>;
-  pushDevices: number;
-}
+type Channel = "email" | "push";
 
 const props = defineProps<{ appId: string }>();
 const store = useStateStore();
-const settings = ref<Settings | null>(null);
-const saving = ref<Channel | "from" | null>(null);
+const settings = ref<
+  (Record<Channel, boolean> & { pushDevices: number }) | null
+>(null);
+const saving = ref<Channel | null>(null);
 
-const channels: { key: Channel; label: string; hint: string }[] = [
-  {
-    key: "dashboard",
-    label: "Dashboard",
-    hint: "Shown under Notifications here",
-  },
-  { key: "email", label: "Email", hint: "Emails the app sends you" },
-  { key: "push", label: "Push", hint: "On your phone or computer" },
+const channels: { key: Channel; label: string }[] = [
+  { key: "push", label: "Push" },
+  { key: "email", label: "Email" },
 ];
 
 const path = () => `/notifications/settings/${props.appId}`;
@@ -40,11 +29,11 @@ async function load() {
 }
 void load();
 
-async function set(key: Channel | "from", value: boolean | From) {
+async function set(channel: Channel, on: boolean) {
   if (!settings.value) return;
-  saving.value = key;
+  saving.value = channel;
   try {
-    const saved = (await http.put(path(), { [key]: value })).data;
+    const saved = (await http.put(path(), { [channel]: on })).data;
     settings.value = { ...settings.value, ...saved };
   } catch (e) {
     store.addAlert(getHttpErrorMessage(e));
@@ -52,12 +41,17 @@ async function set(key: Channel | "from", value: boolean | From) {
   saving.value = null;
 }
 
-const devices = (n: number) => (n === 1 ? "1 device" : `${n} devices`);
+const hint = (channel: Channel, devices: number) =>
+  channel === "email"
+    ? "Emails the app sends you"
+    : `On your phone or computer, ${devices === 1 ? "1 device" : `${devices} devices`}`;
 </script>
 
 <template>
   <BaseCard title="Notifications" heading-level="h2">
-    <p class="-mt-2 text-sm opacity-60">Where this app may notify you.</p>
+    <p class="-mt-2 text-sm opacity-60">
+      How this app may reach you outside the app and your dashboard.
+    </p>
     <ul v-if="settings" class="rows">
       <li
         v-for="c in channels"
@@ -66,17 +60,9 @@ const devices = (n: number) => (n === 1 ? "1 device" : `${n} devices`);
       >
         <label :for="`notify-${c.key}`" class="min-w-0 cursor-pointer">
           <span class="block text-sm font-medium">{{ c.label }}</span>
-          <span class="block text-xs opacity-60">
-            <template v-if="!settings.allApps[c.key]"
-              >Off for all apps in Account settings</template
-            >
-            <template v-else
-              >{{ c.hint
-              }}<template v-if="c.key === 'push'"
-                >, {{ devices(settings.pushDevices) }}</template
-              ></template
-            >
-          </span>
+          <span class="block text-xs opacity-60">{{
+            hint(c.key, settings.pushDevices)
+          }}</span>
         </label>
         <input
           :id="`notify-${c.key}`"
@@ -86,24 +72,6 @@ const devices = (n: number) => (n === 1 ? "1 device" : `${n} devices`);
           :disabled="saving === c.key"
           @change="set(c.key, ($event.target as HTMLInputElement).checked)"
         />
-      </li>
-      <li class="flex items-center justify-between gap-3 py-2.5">
-        <label for="notify-from" class="min-w-0 cursor-pointer">
-          <span class="block text-sm font-medium">From</span>
-          <span class="block text-xs opacity-60">Who may notify you here</span>
-        </label>
-        <select
-          id="notify-from"
-          class="select select-sm max-w-40 shrink-0"
-          :value="settings.from"
-          :disabled="saving === 'from'"
-          @change="
-            set('from', ($event.target as HTMLSelectElement).value as From)
-          "
-        >
-          <option value="anyone">Anyone</option>
-          <option value="known">People I know</option>
-        </select>
       </li>
     </ul>
   </BaseCard>

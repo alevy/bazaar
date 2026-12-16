@@ -252,25 +252,31 @@ export type SharingNotification = {
   message?: string;
 };
 
-/** Not part of the public API. @hidden */
+/** A notification the logged-in user got in this app */
 export type Notification = {
   id: string;
+  recipientId: string;
   senderId: string;
+  appId: string;
   message: string;
   /** ISO 8601 */
   ts: string;
   hidden: boolean;
   /** Path in the app a click opens */
-  url?: string;
+  path?: string;
 };
 
-/** Not part of the public API. @hidden */
 export type CreateNotification = {
   recipientId: string;
-  sendMessage?: SendNotification;
+  /** At most 250 characters */
   message: string;
-  /** Path in the app a click on its push opens, e.g. "/chats/42" */
-  url?: string;
+  /** Path on your app's origin a click opens, e.g. "/chats/42" */
+  path?: string;
+  /**
+   * Whether it alerts the recipient's devices. `false` for what can wait
+   * until they next open the app, e.g. a like. Default `true`
+   */
+  push?: boolean;
 };
 
 /** What a push carries to the app's service worker */
@@ -282,7 +288,7 @@ export type PushPayload = {
   senderId: string;
   senderName?: string;
   message: string;
-  url?: string;
+  path?: string;
   /** ISO 8601 */
   ts: string;
 };

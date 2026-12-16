@@ -698,7 +698,6 @@ for (const t of testCases) {
         await ctx().db.insertOne(collectionNames.notification_settings, {
           userId: personalUserId,
           appId,
-          dashboard: true,
           email: false,
           push: true,
         });

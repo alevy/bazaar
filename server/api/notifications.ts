@@ -1,13 +1,10 @@
 import Joi from "joi";
-import { unrelated } from "../utils/related.ts";
-import { uuidv4, uuidv7 } from "uuidv7";
-import debug from "debug";
+import { reaches } from "../utils/related.ts";
+import { uuidv4 } from "uuidv7";
 
 import { ErrorTypes, dbErrorToApiError } from "../errors/api.ts";
-import { rateLimitNames } from "../limits/constants.ts";
 import { sendNotificationValidation } from "../errors/validation.ts";
-import { debugPrefix } from "../utils/names.ts";
-import { takesFrom, takingEmail } from "../utils/notification-settings.ts";
+import { sendNotificationEmails } from "../utils/notification-emails.ts";
 import { pushNotification } from "../push/deliver.ts";
 import type { FilterObject } from "@bzr/bazaar-types";
 import type {
@@ -17,13 +14,10 @@ import type {
   NotificationsHidePayload,
   NotificationsDeletePayload,
 } from "../types/payloads.ts";
-import type { NotificationRecord } from "../types/db-records.ts";
 import {
   createBazaarHandler,
   refuseOverSubscriptionCap,
 } from "./handler-factory.ts";
-
-const debugEmail = debug(debugPrefix + "email");
 
 const notificationsListSchema = Joi.object({
   senderId: Joi.string(),
@@ -34,12 +28,15 @@ const notificationsListSchema = Joi.object({
 
 const notificationsCreateSchema = Joi.object({
   recipientId: Joi.string().required(),
-  sendMessage: sendNotificationValidation.default("never"),
   message: Joi.string().max(250).required(),
-  // A path in the app, e.g. "/chats/42": what a click on its push opens
-  url: Joi.string()
+  // A path on the app's origin, e.g. "/chats/42": what a click opens. No
+  // "//" or "/\", nor whitespace browsers strip to get one: another site
+  path: Joi.string()
     .max(500)
-    .pattern(/^\/(?![/\\])/),
+    .pattern(/^\/(?![/\\])\S*$/),
+  push: Joi.boolean(),
+  // Emails the recipient; from SDKs before `push`, gone from the SDK
+  sendMessage: sendNotificationValidation,
 });
 
 const notificationIdSchema = Joi.object({
@@ -61,14 +58,10 @@ function buildNotificationFilter(value: {
     filter.senderId = senderId;
   }
   if (startTs || endTs) {
-    const c: Record<string, unknown> = {};
-    if (startTs) {
-      c.$ge = startTs;
-    }
-    if (endTs) {
-      c.$le = endTs;
-    }
-    filter.ts = c;
+    filter.ts = {
+      ...(startTs ? { $ge: startTs.toISOString() } : {}),
+      ...(endTs ? { $le: endTs.toISOString() } : {}),
+    };
   }
   return filter;
 }
@@ -132,7 +125,8 @@ export const notificationsCreate =
   createBazaarHandler<NotificationsCreatePayload>(
     { schema: notificationsCreateSchema, event: "notifications:create" },
     async ({ value, socket, stores, config, callback }) => {
-      const { recipientId, sendMessage, message, url } = value;
+      const { recipientId, message, path, push, sendMessage } = value;
+      const created = { message: "Created notification successfully" };
 
       const getUserResult = await stores.users.getById(recipientId);
       if (!getUserResult.success) {
@@ -141,8 +135,7 @@ export const notificationsCreate =
         });
         return;
       }
-      const otherUser = getUserResult.value;
-      if (!otherUser) {
+      if (!getUserResult.value) {
         callback({
           error: {
             type: ErrorTypes.UserDoesNotExist,
@@ -152,27 +145,22 @@ export const notificationsCreate =
         return;
       }
 
-      const notification: Partial<NotificationRecord> &
-        Pick<NotificationRecord, "recipientId"> = {
-        recipientId: recipientId,
-        appId: socket.appId,
-        senderId: socket.userId,
-        message: message,
-        ts: new Date(),
-        hidden: false,
-        ...(url != null ? { url } : {}),
-      };
-
-      // Not from someone the recipient doesn't take notifications from:
-      // dropped, the same reply, so the sender can't tell
-      if (
-        !(await takesFrom(stores, recipientId, socket.appId, socket.userId))
-      ) {
-        callback({ data: { ...notification, id: uuidv7() } });
+      // Dropped, with the same reply, so the sender can't tell
+      if (!(await reaches(stores, socket.userId, socket.appId, recipientId))) {
+        callback(created);
         return;
       }
 
       // Stored with the recipient
+      const notification = {
+        recipientId,
+        appId: socket.appId,
+        senderId: socket.userId,
+        message,
+        ts: new Date(),
+        hidden: false,
+        ...(path != null ? { path } : {}),
+      };
       const insertResult = await stores.notifications.insert(notification);
       if (!insertResult.success) {
         callback({
@@ -183,58 +171,26 @@ export const notificationsCreate =
         });
         return;
       }
-      notification.id = insertResult.value;
-      await pushNotification(
-        config,
-        notification as NotificationRecord,
-        socket.userId,
-      );
-
-      // Send email
-      let sendEmail = sendMessage === "always";
-      if (sendMessage === "invite-only") {
-        const appAuthResult = await stores.appAuths.of(otherUser.id, {
-          filter: { appId: socket.appId },
-        });
-        if (appAuthResult.success) {
-          sendEmail = appAuthResult.value.length === 0;
-        }
-      }
-      // Only to people related to the sender: no email to strangers
-      if (sendEmail) {
-        const out = await unrelated(stores, socket.userId, socket.appId, [
-          otherUser.id,
-        ]);
-        sendEmail = out.success && out.value.length === 0;
-      }
-      // Not to a recipient who turned email off for this app
-      if (sendEmail) {
-        const taking = await takingEmail(stores, socket.appId, socket.userId, [
-          otherUser.id,
-        ]);
-        sendEmail = taking.length === 1;
-      }
-      // The notification stands without its email, like when sending fails
-      if (
-        sendEmail &&
-        config.watchdog.inc(
-          rateLimitNames.email,
+      if (push !== false) {
+        await pushNotification(
+          config,
+          { ...notification, id: insertResult.value },
           socket.userId,
-          socket.appId,
-        ) === null
-      ) {
-        try {
-          const r = await config.email.sendBzrEmail(
-            otherUser.email,
-            "You have got a new notification",
-            message,
-          );
-          debugEmail("Email sent with response", r);
-        } catch (e) {
-          debugEmail("error sending notification:", e);
-        }
+        );
       }
-      callback({ data: notification });
+      if (sendMessage != null) {
+        await sendNotificationEmails({
+          stores,
+          config,
+          appId: socket.appId,
+          callerId: socket.userId,
+          userIds: [recipientId],
+          sendMessage,
+          subject: "You have got a new notification",
+          message,
+        });
+      }
+      callback(created);
     },
   );
 

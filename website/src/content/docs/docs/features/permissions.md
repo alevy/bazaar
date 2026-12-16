@@ -109,7 +109,9 @@ type SharingNotification = {
 };
 ```
 
-Without the argument, nobody is notified. The `createNotification` flag specifies if a notification on the target user's Bazaar dashboard will be created.
+Without the argument, nobody is notified. The `createNotification` flag specifies if the target user gets a notification: in your app, on their Bazaar dashboard and on their devices.
+
+Only users who use your app or know the sharing user (a connected contact, or someone in a team or org with them) are notified or emailed. Others get the permission without a word. To reach them, use a [sharing link](#sharing-links).
 
 The `sendMessage` field defines under what circumstances an email will be sent to the target user. The options are `SendNotification.NEVER`, `SendNotification.ALWAYS`, and `SendNotification.INVITE_ONLY` which only sends an email if the target user does not use the app the permission is for (it is an indirect invitation or nudge to use the app). Emails count toward a limit of 100 recipients an hour and 300 a day per user and app. Past it, the permission is still created, without emails.
 

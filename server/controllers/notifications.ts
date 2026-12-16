@@ -7,35 +7,20 @@ import {
 } from "./handler-factory.ts";
 import { publicUser } from "../utils/shown.ts";
 import {
-  allApps,
-  fromFor,
-  ownChannels,
-  setSettings,
+  channelsFor,
+  setChannels,
   type NotificationChannels,
-  type NotificationsFrom,
-  type SettingChanges,
 } from "../utils/notification-settings.ts";
 
 /**
- * List the user's notifications, without hidden ones and without the apps
- * they took off the dashboard (all, if they took all apps off)
+ * List the user's notifications, without hidden ones
  */
 export const listNotifications = createRestHandler(
   {},
   async ({ userId, stores, res }) => {
     const all = sendResult(res, await stores.notifications.of(userId));
     if (all === null) return;
-    const settings = sendResult(
-      res,
-      await stores.notificationSettings.of(userId, {
-        filter: { dashboard: false },
-      }),
-    );
-    if (settings === null) return;
-    const off = new Set(settings.map((s) => s.appId));
-    const notifications = off.has(allApps)
-      ? []
-      : all.filter((n) => !n.hidden && !off.has(n.appId));
+    const notifications = all.filter((n) => !n.hidden);
 
     // Resolve/expand senderIDs and appIDs
     const senders = await stores.users.getMany(
@@ -116,29 +101,60 @@ export const hideNotification = createRestHandler(
   },
 );
 
+/**
+ * Hide an app's notifications up to `until`, the newest one the user saw:
+ * later ones stay
+ * Body is {appId, until}
+ */
+export const hideAppNotifications = createRestHandler<{
+  appId: string;
+  until: Date;
+}>(
+  {
+    schema: Joi.object({
+      appId: Joi.string().required(),
+      until: Joi.date().required(),
+    }),
+  },
+  async ({ value, userId, stores, res }) => {
+    const shown = sendResult(
+      res,
+      await stores.notifications.of(userId, {
+        filter: {
+          appId: value.appId,
+          hidden: false,
+          ts: { $le: value.until.toISOString() },
+        },
+      }),
+    );
+    if (shown === null) return;
+    for (const { id } of shown) {
+      const hidden = await stores.notifications.update({
+        id,
+        recipientId: userId,
+        hidden: true,
+      });
+      if (sendResult(res, hidden) === null) return;
+    }
+    res.status(204).send();
+  },
+);
+
 export type NotificationSettings = NotificationChannels & {
-  /** Whose notifications they take through the app, defaults applied */
-  from: NotificationsFrom;
-  /** Their channels for all apps: a channel off there is off here too */
-  allApps: NotificationChannels;
   /** Devices that get the app's pushes */
   pushDevices: number;
 };
 
 /**
- * Your notification settings for an app, and its devices
+ * Your channels for an app's notifications, and its devices
  * Request param is appId
  */
 export const getNotificationSettings = createRestHandler(
   {},
   async ({ userId, stores, req, res }) => {
     const appId = req.params.appId!;
-    const channels = sendResult(res, await ownChannels(stores, userId, appId));
+    const channels = sendResult(res, await channelsFor(stores, userId, appId));
     if (channels === null) return;
-    const all = sendResult(res, await ownChannels(stores, userId, allApps));
-    if (all === null) return;
-    const from = sendResult(res, await fromFor(stores, userId, appId));
-    if (from === null) return;
     const devices = sendResult(
       res,
       await stores.pushSubscriptions.of(userId, { filter: { appId } }),
@@ -146,31 +162,22 @@ export const getNotificationSettings = createRestHandler(
     if (devices === null) return;
     const settings: NotificationSettings = {
       ...channels,
-      from,
-      allApps: all,
       pushDevices: devices.length,
     };
     res.send(settings);
   },
 );
 
-const channelKeys = {
-  dashboard: Joi.boolean(),
-  email: Joi.boolean(),
-  push: Joi.boolean(),
-};
-
-const appSettingsSchema = Joi.object({
-  ...channelKeys,
-  from: Joi.string().valid("anyone", "known").allow(null),
-}).min(1);
-
 /**
- * Change your settings for an app; the others stay
- * Request param is appId, body is {dashboard?, email?, push?, from?}
+ * Turn an app's email or push on or off; the other stays
+ * Request param is appId, body is {email?, push?}
  */
-export const setNotificationSettings = createRestHandler<SettingChanges>(
-  { schema: appSettingsSchema },
+export const setNotificationSettings = createRestHandler<
+  Partial<NotificationChannels>
+>(
+  {
+    schema: Joi.object({ email: Joi.boolean(), push: Joi.boolean() }).min(1),
+  },
   async ({ value, userId, stores, req, res }) => {
     const appId = req.params.appId!;
     const app = sendResultOr404(
@@ -181,75 +188,9 @@ export const setNotificationSettings = createRestHandler<SettingChanges>(
     if (app === null) return;
     const saved = sendResult(
       res,
-      await setSettings(stores, userId, appId, value),
+      await setChannels(stores, userId, appId, value),
     );
     if (saved === null) return;
-    const from = sendResult(res, await fromFor(stores, userId, appId));
-    if (from === null) return;
-    const { dashboard, email, push } = saved;
-    res.send({ dashboard, email, push, from });
-  },
-);
-
-export type AllAppsSettings = NotificationChannels & {
-  /** "known": only from people they know, in every app they didn't set */
-  from: "known" | null;
-  /** Apps they set something off for and don't use, so have no app page */
-  otherApps: (NotificationChannels & { appId: string; appName?: string })[];
-};
-
-/** Your notification settings for all apps */
-export const getAllAppsSettings = createRestHandler(
-  {},
-  async ({ userId, stores, res }) => {
-    const rows = sendResult(res, await stores.notificationSettings.of(userId));
-    if (rows === null) return;
-    const auths = sendResult(res, await stores.appAuths.of(userId));
-    if (auths === null) return;
-    const used = new Set(auths.map((a) => a.appId));
-    const all = rows.find((r) => r.appId === allApps);
-    const other = rows.filter(
-      (r) =>
-        r.appId !== allApps &&
-        !used.has(r.appId) &&
-        (!r.dashboard || !r.email || !r.push),
-    );
-    const otherApps = await Promise.all(
-      other.map(async ({ appId, dashboard, email, push }) => {
-        const app = await stores.apps.getById(appId);
-        const appName = app.success ? app.value?.name : undefined;
-        return { appId, appName, dashboard, email, push };
-      }),
-    );
-    const settings: AllAppsSettings = {
-      dashboard: all?.dashboard ?? true,
-      email: all?.email ?? true,
-      push: all?.push ?? true,
-      from: all?.from === "known" ? "known" : null,
-      otherApps,
-    };
-    res.send(settings);
-  },
-);
-
-const allAppsSchema = Joi.object({
-  ...channelKeys,
-  from: Joi.string().valid("known").allow(null),
-}).min(1);
-
-/**
- * Change your settings for all apps; the others stay
- * Body is {dashboard?, email?, push?, from?}
- */
-export const setAllAppsSettings = createRestHandler<SettingChanges>(
-  { schema: allAppsSchema },
-  async ({ value, userId, stores, res }) => {
-    const saved = sendResult(
-      res,
-      await setSettings(stores, userId, allApps, value),
-    );
-    if (saved === null) return;
-    const { dashboard, email, push, from } = saved;
-    res.send({ dashboard, email, push, from: from ?? null });
+    res.send(saved);
   },
 );

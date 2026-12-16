@@ -7,8 +7,6 @@ import { API } from "./raw.js";
 
 /**
  * The class that encapsulates the notification API
- * @internal
- * @hidden
  */
 export class NotificationsAPI {
   private api: API;
@@ -22,12 +20,13 @@ export class NotificationsAPI {
   }
 
   /**
-   * Creates notification for a target user. Dropped, with the same result,
-   * when they don't take notifications from you in this app.
+   * Notifies a user: in the app, on their Bazaar dashboard and, unless
+   * `push` is `false`, on their devices. Nothing happens, and you aren't
+   * told, when they neither use the app nor know you (a connected contact,
+   * or someone in a team or org with you).
    */
-  async create(notification: CreateNotification) {
-    const res = await this.api.notificationsCreate(notification);
-    return res.data;
+  async create(notification: CreateNotification): Promise<void> {
+    await this.api.notificationsCreate(notification);
   }
 
   /**
@@ -91,8 +90,6 @@ const sameKey = (a: ArrayBuffer | null, b: Uint8Array): boolean => {
  * Push notifications: the recipient's OS shows them even when the app is
  * closed. Needs a service worker that shows them (see the docs), and on
  * iOS an app added to the home screen.
- * @internal
- * @hidden
  */
 export class PushAPI {
   private api: API;

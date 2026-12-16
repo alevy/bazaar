@@ -137,15 +137,13 @@ export const bazaarTableSchemas: Record<string, ColumnDef[]> = {
     message: req("string"),
     ts: req("datetime"),
     hidden: def("boolean", false),
-    url: opt("string"),
+    path: opt("string"),
   }),
   [n.notification_settings]: columns<NotificationSettingsRecord>({
     userId: req("string"),
     appId: req("string"),
-    dashboard: def("boolean", true),
     email: def("boolean", true),
     push: def("boolean", true),
-    from: opt("string"),
   }),
   [n.push_subscriptions]: columns<PushSubscriptionRecord>({
     userId: req("string"),

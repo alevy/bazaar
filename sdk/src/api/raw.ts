@@ -970,7 +970,7 @@ export class API {
    * Creates a notification.
    */
   async notificationsCreate(notification: CreateNotification) {
-    return this.asyncEmit<{ data: Notification }>(
+    return this.asyncEmit<BazaarMessage>(
       this.version + ":notifications:create",
       notification,
     );

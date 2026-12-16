@@ -202,9 +202,10 @@ export type NotificationsSubscribePayload = NotificationsListPayload;
 
 export type NotificationsCreatePayload = {
   recipientId: string;
-  sendMessage?: SendNotification;
   message: string;
-  url?: string;
+  path?: string;
+  push?: boolean;
+  sendMessage?: SendNotification;
 };
 
 export type NotificationsHidePayload = { notificationId: string };

@@ -252,13 +252,11 @@ export const emailSendMessage = function (config: ServerConfig) {
     );
 
     // One email per recipient, so recipients don't see each other's address
-    // Skipping who turned email off for this app or doesn't take it from
-    // the sender; the sender isn't told
+    // Skipping who turned email off for this app; the sender isn't told
     const taking = new Set(
       await takingEmail(
         stores,
         socket.appId,
-        socket.userId,
         targetUsers.map((u) => u.id),
       ),
     );
@@ -406,13 +404,11 @@ export const emailSendCalendarInvite = function (config: ServerConfig) {
     const subject = `Invitation: ${eventName} @ ${startTs.toString()} (${myUser.name})`;
     // Same event for everyone; each invite names only its recipient
     const uid = uuidv7();
-    // Skipping who turned email off for this app or doesn't take it from
-    // the sender; the sender isn't told
+    // Skipping who turned email off for this app; the sender isn't told
     const taking = new Set(
       await takingEmail(
         stores,
         socket.appId,
-        socket.userId,
         targetUsers.map((u) => u.id),
       ),
     );

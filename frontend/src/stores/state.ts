@@ -493,14 +493,13 @@ export const useStateStore = defineStore("state", () => {
     }
   }
 
-  /** Take no more notifications from an app; its own go from the list */
-  async function muteApp(appId: string): Promise<void | string> {
+  /** Hide the notifications of `newest`'s app, up to it */
+  async function hideAppNotifications(
+    newest: Notification,
+  ): Promise<void | string> {
+    const { appId, ts } = newest;
     try {
-      await http.put(`/notifications/settings/${appId}`, {
-        dashboard: false,
-        email: false,
-        push: false,
-      });
+      await http.put("/notifications", { appId, until: ts });
       notifications.value = notifications.value.filter(
         (notification) => notification.appId !== appId,
       );
@@ -540,7 +539,6 @@ export const useStateStore = defineStore("state", () => {
     fetchOrgUsersInfo,
     fetchConnectionRequests,
     fetchNotifications,
-    muteApp,
     fetchDatabases,
     fetchSessions,
     fetchAppAuthorizations,
@@ -558,5 +556,6 @@ export const useStateStore = defineStore("state", () => {
     revokeAppAuthorization,
     revokeSession,
     hideNotification,
+    hideAppNotifications,
   };
 });

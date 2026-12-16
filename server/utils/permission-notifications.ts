@@ -4,7 +4,7 @@ import type { TeamRecord } from "../types/db-records.ts";
 import { resolveOwnerDisplayName } from "./display-names.ts";
 import { sendNotificationEmails } from "./notification-emails.ts";
 import { pushNotification } from "../push/deliver.ts";
-import { takesFrom } from "./notification-settings.ts";
+import { unrelated } from "./related.ts";
 
 export interface NotifyPermissionGrantedParams {
   stores: BazaarStores;
@@ -26,7 +26,8 @@ export interface NotifyPermissionGrantedParams {
  *
  * Resolves display names, builds a default message if none provided,
  * creates notification records for all grantee team members, and
- * dispatches emails based on the sendMessage policy.
+ * dispatches emails based on the sendMessage policy. Skips members who aren't
+ * related to the caller: they get the permission without a word.
  */
 export async function notifyPermissionGranted(
   params: NotifyPermissionGrantedParams,
@@ -46,12 +47,13 @@ export async function notifyPermissionGranted(
     message = `${name} shared something with you in app ${appName}.`;
   }
 
-  const allUsers = [...grantee.admins, ...grantee.members];
+  const members = [...grantee.admins, ...grantee.members];
+  const strangers = await unrelated(stores, callerId, appId, members);
+  if (!strangers.success) return;
+  const users = members.filter((id) => !strangers.value.includes(id));
 
   if (notification.createNotification) {
-    for (const uId of allUsers) {
-      // Not to who doesn't take notifications from the granting user
-      if (!(await takesFrom(stores, uId, appId, callerId))) continue;
+    for (const uId of users) {
       // Stored with the recipient
       const record = {
         recipientId: uId,
@@ -77,7 +79,7 @@ export async function notifyPermissionGranted(
     config,
     appId,
     callerId,
-    userIds: allUsers,
+    userIds: users,
     sendMessage: notification.sendMessage,
     subject: "Something was shared with you",
     message,

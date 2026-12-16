@@ -173,8 +173,6 @@ export type Team = Prettify<
 /** Notification API response: SDK Notification + resolved app/sender info */
 export type Notification = Prettify<
   SdkNotification & {
-    recipientId: string;
-    appId: string;
     appError?: string;
     appName: string;
     appUrl: string;
