@@ -28,11 +28,13 @@ await bzr.notifications.create({
 - `SendNotification.ALWAYS`
 - `SendNotification.INVITE_ONLY`: only if the recipient doesn't use your app yet
 
-Emails only go to people related to the sender: their connected contacts, members of a team or org they belong to, and users of your app. Others still get the notification, without the email.
+Emails only go to people related to the sender: their connected contacts, members of a team or org they belong to, and users of your app. Others can still get the notification, without the email.
 
 Emails have a rate limit per user and app: 100 recipients per hour and 300 per day. Past it, the notification is still created, without its email.
 
-Recipients decide per app where your notifications reach them: on their dashboard, by email, by push. Each is on until they turn it off on their Bazaar dashboard (the app's page under "Apps you use"). Your app isn't told; a notification to someone who turned everything off is still created and listed in your app.
+Recipients decide where your notifications reach them: on their dashboard, by email, by push. Each is on until they turn it off on their Bazaar dashboard, for your app (its page under "Apps you use") or for all apps (Account). Your app isn't told; a notification to someone who turned everything off is still created and listed in your app.
+
+Recipients also decide whose notifications they take: from anyone, or only from people they know (connected contacts and people in a team or org with them). By default it's anyone in apps they use and only people they know in apps they don't. A notification from someone they don't take isn't created, pushed or emailed, and `create` still succeeds, so you can't tell.
 
 Sharing data can create a notification for you, see [notify target user](/docs/features/permissions/#notify-target-user).
 

@@ -747,11 +747,13 @@ All three refused without push set up (`VAPID_*`): BadRequest "Push notification
 
 Every stored notification, from `v1:notifications:create` or a permission grant (`createNotification`), is pushed to the recipient's devices for its app, unless they turned push off for it. The push carries `{id, appId, appName, senderId, senderName, message, url, ts}`, encrypted for the device (RFC 8291), `Urgency: high`, kept 24 h for an offline device. Each recipient counts against the push rate limit (1000 per hour, 5000 per day, per sender and app); past it the notification stands without its push. A device the push service calls gone (404, 410) is deleted. Revoking the app's authorization deletes the user's devices for it.
 
-**Recipient settings, per app:** dashboard, email, push; all on until the recipient changes them, and only they can, on the dashboard (REST below). Apps can neither read nor change them.
+**Recipient settings, per app and for all apps:** dashboard, email, push, and whose notifications (`from`). Only the recipient changes them, on the dashboard (REST below). Apps can neither read nor change them. Stored in `notification_settings`; the all-apps row has `appId` `"*"`.
 
-- Dashboard off: `GET /notifications/` leaves the app's notifications out. The app still lists them (`v1:notifications:list`).
+- A channel is on only if on for all apps and for the app (all on until changed).
+- Dashboard off: `GET /notifications/` leaves the app's notifications out (all of them when off for all apps). The app still lists them (`v1:notifications:list`).
 - Email off: no email from the app reaches them: notification emails, permission emails and `v1:email:*` skip them. The sender isn't told (same reply, same rate limit count).
 - Push off: nothing pushed; the devices stay subscribed.
+- `from`: `"anyone"` or `"known"` (themselves, a connected contact who trusts the sender, a member of a team or org with the sender; `server/utils/related.ts` `knows`). What they set for the app wins, else `"known"` if set for all apps, else `"anyone"` in apps they use (have authorized) and `"known"` in others. From someone they don't take: `v1:notifications:create` stores, pushes and emails nothing and replies as if it had, with a fresh `id`, so the sender can't tell; a permission grant (sender: the granting user) creates no notification and no email for them; `v1:email:*` skips them like email off.
 
 **Email (Socket.IO):**
 
@@ -762,7 +764,7 @@ Every stored notification, from `v1:notifications:create` or a permission grant 
 
 Both need the sender to be allowed (`Limits.mayEmail`; everyone without limits). Refused with NoPermission (`Limits.refusals.email`; core: "This account may not send email") before recipients are looked up or anything is sent.
 
-**Recipients must be related to the sender** (`server/utils/related.ts`): the sender, a connected contact (one who trusts the sender), a member of a team or org the sender belongs to, or a user of the calling app. The email events refuse the whole call if any recipient isn't, before anything is sent: NoPermission "Recipients must be your contacts, in a team or org with you, or users of this app". `v1:notifications:create` always stores the notification, and emails it (`always`, or `invite-only` for recipients who haven't used the app) only to a related recipient.
+**Recipients must be related to the sender** (`server/utils/related.ts`): the sender, a connected contact (one who trusts the sender), a member of a team or org the sender belongs to, or a user of the calling app. The email events refuse the whole call if any recipient isn't, before anything is sent: NoPermission "Recipients must be your contacts, in a team or org with you, or users of this app". `v1:notifications:create` stores the notification (unless the recipient doesn't take notifications from the sender, above), and emails it (`always`, or `invite-only` for recipients who haven't used the app) only to a related recipient.
 
 **One email per recipient**, so nobody sees the other recipients' addresses. Each calendar invite names only its recipient and the organizer; all share one event UID.
 
@@ -790,14 +792,16 @@ Each recipient counts against the email rate limit (100 per hour, 300 per day, p
 |---|---|---|---|
 | `GET` | `/notifications/` | JWT | List own notifications, without hidden ones |
 | `PUT` | `/notifications/:notificationId` | JWT | Hide a notification |
-| `GET` | `/notifications/settings/:appId` | JWT | Own channels for the app, `{dashboard, email, push, pushDevices}` |
-| `PUT` | `/notifications/settings/:appId` | JWT | Set some of `{dashboard, email, push}`; the others stay. 404 "App does not exist" |
+| `GET` | `/notifications/settings` | JWT | Own settings for all apps, `{dashboard, email, push, from: "known" \| null, otherApps}`; `otherApps`: apps with a channel off that they don't use, `{appId, appName, dashboard, email, push}` |
+| `PUT` | `/notifications/settings` | JWT | Set some of `{dashboard, email, push, from: "known" \| null}`; the others stay |
+| `GET` | `/notifications/settings/:appId` | JWT | Own settings for the app, `{dashboard, email, push, from, allApps, pushDevices}`: channels as set for the app, `from` with defaults applied, `allApps` the all-apps channels |
+| `PUT` | `/notifications/settings/:appId` | JWT | Set some of `{dashboard, email, push, from: "anyone" \| "known" \| null}`; the others stay. 404 "App does not exist" |
 
 ### Constraints
 
 - User CANNOT list or modify other users' notifications
 - User CANNOT send emails to non-existent users
-- Recipients can turn off an app's email, push or dashboard listing, not single senders. Contact requests and org invites aren't an app's and still email whoever they name, with fixed texts. Permission emails carry the granter's message to any grantee, related or not.
+- Recipients can turn off an app's email, push or dashboard listing, or all apps', and take notifications only from people they know; they can't block single senders. Contact requests and org invites aren't an app's and still email whoever they name, with fixed texts. Permission emails carry the granter's message to any grantee, related or not.
 
 ### Gaps
 

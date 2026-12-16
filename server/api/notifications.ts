@@ -1,13 +1,13 @@
 import Joi from "joi";
 import { unrelated } from "../utils/related.ts";
-import { uuidv4 } from "uuidv7";
+import { uuidv4, uuidv7 } from "uuidv7";
 import debug from "debug";
 
 import { ErrorTypes, dbErrorToApiError } from "../errors/api.ts";
 import { rateLimitNames } from "../limits/constants.ts";
 import { sendNotificationValidation } from "../errors/validation.ts";
 import { debugPrefix } from "../utils/names.ts";
-import { takingEmail } from "../utils/notification-settings.ts";
+import { takesFrom, takingEmail } from "../utils/notification-settings.ts";
 import { pushNotification } from "../push/deliver.ts";
 import type { FilterObject } from "@bzr/bazaar-types";
 import type {
@@ -163,6 +163,15 @@ export const notificationsCreate =
         ...(url != null ? { url } : {}),
       };
 
+      // Not from someone the recipient doesn't take notifications from:
+      // dropped, the same reply, so the sender can't tell
+      if (
+        !(await takesFrom(stores, recipientId, socket.appId, socket.userId))
+      ) {
+        callback({ data: { ...notification, id: uuidv7() } });
+        return;
+      }
+
       // Stored with the recipient
       const insertResult = await stores.notifications.insert(notification);
       if (!insertResult.success) {
@@ -200,7 +209,9 @@ export const notificationsCreate =
       }
       // Not to a recipient who turned email off for this app
       if (sendEmail) {
-        const taking = await takingEmail(stores, socket.appId, [otherUser.id]);
+        const taking = await takingEmail(stores, socket.appId, socket.userId, [
+          otherUser.id,
+        ]);
         sendEmail = taking.length === 1;
       }
       // The notification stands without its email, like when sending fails

@@ -493,6 +493,22 @@ export const useStateStore = defineStore("state", () => {
     }
   }
 
+  /** Take no more notifications from an app; its own go from the list */
+  async function muteApp(appId: string): Promise<void | string> {
+    try {
+      await http.put(`/notifications/settings/${appId}`, {
+        dashboard: false,
+        email: false,
+        push: false,
+      });
+      notifications.value = notifications.value.filter(
+        (notification) => notification.appId !== appId,
+      );
+    } catch (e) {
+      return getHttpErrorMessage(e);
+    }
+  }
+
   return {
     // state
     authenticated,
@@ -524,6 +540,7 @@ export const useStateStore = defineStore("state", () => {
     fetchOrgUsersInfo,
     fetchConnectionRequests,
     fetchNotifications,
+    muteApp,
     fetchDatabases,
     fetchSessions,
     fetchAppAuthorizations,

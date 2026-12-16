@@ -253,6 +253,7 @@ for (const t of getDbCases()) {
       `https://fcm.googleapis.com/fcm/send/dev-${n}`;
     let push: RecordingPush;
     let config: ServerConfig;
+    let recipientAuthId: string;
 
     type Reply = {
       data?: unknown;
@@ -309,6 +310,13 @@ for (const t of getDbCases()) {
         url: "https://chatty.example.test",
         redirectUris: [],
       });
+      // The recipient uses the app
+      recipientAuthId = (
+        await ctx().db.insertOne(collectionNames.app_authorizations, {
+          appId,
+          userId: recipientId,
+        })
+      ).value as string;
     });
 
     test("hands out the key, refused without push set up", async () => {
@@ -435,10 +443,6 @@ for (const t of getDbCases()) {
     });
 
     test("email off: the notification stands, the email doesn't go", async () => {
-      await ctx().db.insertOne(collectionNames.app_authorizations, {
-        appId,
-        userId: recipientId,
-      });
       const sent = vi.spyOn(config.email, "sendBzrEmail").mockClear();
       await call(notificationsCreate, senderId, {
         recipientId,
@@ -463,6 +467,102 @@ for (const t of getDbCases()) {
       expect(res.error).toBeUndefined();
       expect(sent).not.toHaveBeenCalled();
       vi.restoreAllMocks();
+    });
+
+    describe("who may notify", () => {
+      const stored = async () =>
+        (
+          await ctx().db.getAll(collectionNames.notifications, {
+            filter: { recipientId },
+          })
+        ).value as { message: string }[];
+      const notify = (message: string) =>
+        call(notificationsCreate, senderId, {
+          recipientId,
+          message,
+          sendMessage: "always",
+        });
+      const settings = (row: object) =>
+        ctx().db.insertOne(collectionNames.notification_settings, {
+          userId: recipientId,
+          dashboard: true,
+          email: true,
+          push: true,
+          ...row,
+        });
+
+      test("an app they don't use: only from people they know", async () => {
+        await subscribe(recipientId, 1);
+        await ctx().db.deleteOne(
+          collectionNames.app_authorizations,
+          recipientAuthId,
+        );
+        const sent = vi.spyOn(config.email, "sendBzrEmail").mockClear();
+
+        // Dropped, with the same reply
+        const res = await notify("From a stranger");
+        expect(res.error).toBeUndefined();
+        expect(res.data).toMatchObject({
+          id: expect.any(String),
+          recipientId,
+          message: "From a stranger",
+        });
+        expect(await stored()).toEqual([]);
+        expect(push.sent).toEqual([]);
+        expect(sent).not.toHaveBeenCalled();
+
+        await ctx().db.insertOne(collectionNames.contacts, {
+          userId: senderId,
+          contactUserId: recipientId,
+          connected: true,
+        });
+        await notify("From a contact");
+        expect((await stored()).map((n) => n.message)).toEqual([
+          "From a contact",
+        ]);
+        expect(push.sent).toHaveLength(1);
+        expect(sent).toHaveBeenCalledTimes(1);
+        vi.restoreAllMocks();
+      });
+
+      test("people they know only, for an app they use", async () => {
+        await settings({ appId, from: "known" });
+        await notify("From a stranger");
+        expect(await stored()).toEqual([]);
+
+        await ctx().db.insertOne(collectionNames.teams, {
+          name: "Both",
+          ownerType: "user",
+          ownerId: senderId,
+          primary: false,
+          admins: [senderId],
+          members: [recipientId],
+        });
+        await notify("From a teammate");
+        expect((await stored()).map((n) => n.message)).toEqual([
+          "From a teammate",
+        ]);
+      });
+
+      test("people they know only, for all apps; the app's own setting wins", async () => {
+        await settings({ appId: "*", from: "known" });
+        await notify("Dropped");
+        expect(await stored()).toEqual([]);
+        await settings({ appId, from: "anyone" });
+        await notify("Taken");
+        expect((await stored()).map((n) => n.message)).toEqual(["Taken"]);
+      });
+
+      test("a channel off for all apps is off for each", async () => {
+        await subscribe(recipientId, 1);
+        await settings({ appId: "*", email: false, push: false });
+        const sent = vi.spyOn(config.email, "sendBzrEmail").mockClear();
+        await notify("Hi");
+        expect((await stored()).map((n) => n.message)).toEqual(["Hi"]);
+        expect(push.sent).toEqual([]);
+        expect(sent).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+      });
     });
 
     describe("settings over REST", () => {
@@ -490,7 +590,14 @@ for (const t of getDbCases()) {
               .set("Authorization", jwt())
               .expect(200)
           ).body,
-        ).toEqual({ dashboard: true, email: true, push: true, pushDevices: 1 });
+        ).toEqual({
+          dashboard: true,
+          email: true,
+          push: true,
+          from: "anyone",
+          allApps: { dashboard: true, email: true, push: true },
+          pushDevices: 1,
+        });
 
         expect(
           (
@@ -500,7 +607,12 @@ for (const t of getDbCases()) {
               .send({ push: false })
               .expect(200)
           ).body,
-        ).toEqual({ dashboard: true, email: true, push: false });
+        ).toEqual({
+          dashboard: true,
+          email: true,
+          push: false,
+          from: "anyone",
+        });
         await request(httpServer)
           .put(path)
           .set("Authorization", jwt())
@@ -517,6 +629,8 @@ for (const t of getDbCases()) {
           dashboard: true,
           email: false,
           push: false,
+          from: "anyone",
+          allApps: { dashboard: true, email: true, push: true },
           pushDevices: 1,
         });
       });
@@ -556,16 +670,113 @@ for (const t of getDbCases()) {
         expect(await list()).toEqual([]);
       });
 
+      test("settings for all apps", async () => {
+        const path = "/api/v1/notifications/settings";
+        const get = async (p: string) =>
+          (
+            await request(httpServer)
+              .get(p)
+              .set("Authorization", jwt())
+              .expect(200)
+          ).body;
+        expect(await get(path)).toEqual({
+          dashboard: true,
+          email: true,
+          push: true,
+          from: null,
+          otherApps: [],
+        });
+        expect(
+          (
+            await request(httpServer)
+              .put(path)
+              .set("Authorization", jwt())
+              .send({ email: false, from: "known" })
+              .expect(200)
+          ).body,
+        ).toEqual({ dashboard: true, email: false, push: true, from: "known" });
+        // The app shows what all apps turned off, and whose it takes
+        expect(await get(`${path}/${appId}`)).toMatchObject({
+          email: true,
+          from: "known",
+          allApps: { dashboard: true, email: false, push: true },
+        });
+        // Anyone, in every app, isn't a choice
+        await request(httpServer)
+          .put(path)
+          .set("Authorization", jwt())
+          .send({ from: "anyone" })
+          .expect(400);
+        expect(
+          (
+            await request(httpServer)
+              .put(path)
+              .set("Authorization", jwt())
+              .send({ from: null })
+              .expect(200)
+          ).body.from,
+        ).toBeNull();
+      });
+
+      test("dashboard off for all apps empties the dashboard", async () => {
+        await call(notificationsCreate, senderId, {
+          recipientId,
+          message: "Hi",
+        });
+        await request(httpServer)
+          .put("/api/v1/notifications/settings")
+          .set("Authorization", jwt())
+          .send({ dashboard: false })
+          .expect(200);
+        expect(
+          (
+            await request(httpServer)
+              .get("/api/v1/notifications")
+              .set("Authorization", jwt())
+              .expect(200)
+          ).body,
+        ).toEqual([]);
+      });
+
+      test("apps they muted and don't use are listed with all apps", async () => {
+        await ctx().db.insertOne(collectionNames.apps, {
+          id: "other-app",
+          ownerId: senderId,
+          name: "Spammy",
+          url: "https://spammy.example.test",
+          redirectUris: [],
+        });
+        const off = { dashboard: false, email: false, push: false };
+        for (const id of ["other-app", appId]) {
+          await request(httpServer)
+            .put(`/api/v1/notifications/settings/${id}`)
+            .set("Authorization", jwt())
+            .send(off)
+            .expect(200);
+        }
+        const list = async () =>
+          (
+            await request(httpServer)
+              .get("/api/v1/notifications/settings")
+              .set("Authorization", jwt())
+              .expect(200)
+          ).body.otherApps;
+        // Not the app they use: it has its own page
+        expect(await list()).toEqual([
+          { appId: "other-app", appName: "Spammy", ...off },
+        ]);
+        await request(httpServer)
+          .put("/api/v1/notifications/settings/other-app")
+          .set("Authorization", jwt())
+          .send({ dashboard: true, email: true, push: true })
+          .expect(200);
+        expect(await list()).toEqual([]);
+      });
+
       test("revoking the app drops its devices", async () => {
         await subscribe(recipientId, 1);
-        const authId = (
-          await ctx().db.insertOne(collectionNames.app_authorizations, {
-            appId,
-            userId: recipientId,
-          })
-        ).value as string;
         await request(httpServer)
-          .delete(`/api/v1/app_authorizations/${authId}`)
+          .delete(`/api/v1/app_authorizations/${recipientAuthId}`)
           .set("Authorization", jwt())
           .expect(200);
         expect(await devices(recipientId)).toEqual([]);

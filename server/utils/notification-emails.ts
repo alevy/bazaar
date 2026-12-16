@@ -27,7 +27,8 @@ export interface SendNotificationEmailsParams {
  * - "invite-only" → email only users who have NOT authorized the app
  * - "never"       → no emails
  *
- * Never to a user who turned email off for the app.
+ * Never to a user who turned email off for the app or doesn't take
+ * notifications from the caller.
  */
 export async function sendNotificationEmails(
   params: SendNotificationEmailsParams,
@@ -57,7 +58,7 @@ export async function sendNotificationEmails(
     }
   }
 
-  emailUsers = await takingEmail(stores, appId, emailUsers);
+  emailUsers = await takingEmail(stores, appId, callerId, emailUsers);
   const summaries = await stores.users.getMany(emailUsers);
   for (const uId of emailUsers) {
     const user = summaries.success ? summaries.value.get(uId) : undefined;

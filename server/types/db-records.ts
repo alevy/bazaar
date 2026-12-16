@@ -200,7 +200,10 @@ export interface NotificationRecord {
   url?: string;
 }
 
-/** notification_settings: the recipient's channels for an app. No row: all on */
+/**
+ * notification_settings: what a recipient takes from an app, or from all
+ * apps (`appId` "*"). No row: all on, from the default senders
+ */
 export interface NotificationSettingsRecord {
   id: string;
   userId: string;
@@ -209,6 +212,8 @@ export interface NotificationSettingsRecord {
   dashboard: boolean;
   email: boolean;
   push: boolean;
+  /** Whose notifications: "known" for people they know; unset is the default */
+  from?: "anyone" | "known" | null;
 }
 
 /** push_subscriptions: a user's device that gets an app's pushes */

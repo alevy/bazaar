@@ -26,6 +26,22 @@ async function hideNotification(notificationId: string): Promise<void> {
     store.addAlert(`Notification hidden!`, AlertType.SUCCESS);
   }
 }
+
+async function muteApp(appId: string, appName?: string): Promise<void> {
+  const error = await store.muteApp(appId);
+  if (error != null) {
+    store.addAlert(error);
+  } else {
+    // Apps they use have their own page; the others are listed in Account
+    const where = store.appAuthorizations.some((a) => a.appId === appId)
+      ? "on its app page"
+      : "in Account";
+    store.addAlert(
+      `Muted ${appName ?? "the app"}. Undo it ${where}.`,
+      AlertType.SUCCESS,
+    );
+  }
+}
 </script>
 
 <template>
@@ -62,6 +78,12 @@ async function hideNotification(notificationId: string): Promise<void> {
             target="_blank"
             >Open App</a
           >
+          <button
+            class="btn btn-ghost btn-xs"
+            @click="muteApp(notification.appId, notification.appName)"
+          >
+            Mute app
+          </button>
           <button
             class="btn btn-ghost btn-xs btn-square opacity-60 hover:text-error hover:opacity-100"
             @click="hideNotification(notification.id)"

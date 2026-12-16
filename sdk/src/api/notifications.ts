@@ -22,7 +22,8 @@ export class NotificationsAPI {
   }
 
   /**
-   * Creates notification for a target user.
+   * Creates notification for a target user. Dropped, with the same result,
+   * when they don't take notifications from you in this app.
    */
   async create(notification: CreateNotification) {
     const res = await this.api.notificationsCreate(notification);

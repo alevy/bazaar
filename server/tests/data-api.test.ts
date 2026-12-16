@@ -130,6 +130,13 @@ for (const t of testCases) {
           invites: [],
         }),
       );
+      // Signed in to the app, so they take its notifications from anyone
+      unwrap(
+        await db.insertOne(collectionNames.app_authorizations, {
+          appId,
+          userId: userIdOther,
+        }),
+      );
       unwrap(
         await db.insertOne(collectionNames.users, {
           id: userId3,
@@ -1459,5 +1466,29 @@ for (const t of testCases) {
         );
       }),
     );
+
+    test("no notification for a grantee who doesn't use the app and doesn't know the granter", async () => {
+      const { serverConfig } = ctx();
+      await new Promise((resolve) => {
+        void permissionsCreate(serverConfig).call(
+          socketOwner,
+          {
+            permission: {
+              collectionName: collectionName1,
+              granteeType: "user",
+              granteeId: userId3,
+              types: ["read"],
+              filter: { id: "3" },
+            },
+            notification: { createNotification: true },
+          },
+          resolve,
+        );
+      });
+      const stored = await ctx().db.getAll(collectionNames.notifications, {
+        filter: { recipientId: userId3 },
+      });
+      expect(stored.value).toEqual([]);
+    });
   });
 }

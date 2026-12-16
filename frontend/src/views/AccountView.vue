@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BaseCard from "@/components/BaseCard.vue";
 import ConnectedTools from "@/components/ConnectedTools.vue";
+import NotificationSettings from "@/components/NotificationSettings.vue";
 import ProfileLink from "@/components/ProfileLink.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useStateStore } from "@/stores/state";
@@ -124,6 +125,8 @@ async function logoutEverywhere() {
         v-for="(card, i) in extensions?.accountCards ?? []"
         :key="i"
       />
+
+      <NotificationSettings />
 
       <ConnectedTools />
 

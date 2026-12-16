@@ -15,7 +15,14 @@ import AppNotifications from "./AppNotifications.vue";
 describe("AppNotifications", () => {
   it("shows the app's channels and turns one off", async () => {
     get.mockResolvedValue({
-      data: { dashboard: true, email: true, push: true, pushDevices: 2 },
+      data: {
+        dashboard: true,
+        email: true,
+        push: true,
+        from: "anyone",
+        allApps: { dashboard: true, email: true, push: true },
+        pushDevices: 2,
+      },
     });
     put.mockResolvedValue({
       data: { dashboard: true, email: false, push: true },
@@ -39,5 +46,36 @@ describe("AppNotifications", () => {
     expect(wrapper.get<HTMLInputElement>("#notify-push").element.checked).toBe(
       true,
     );
+  });
+
+  it("says when all apps turned a channel off, and sets who may notify", async () => {
+    get.mockResolvedValue({
+      data: {
+        dashboard: true,
+        email: true,
+        push: true,
+        from: "anyone",
+        allApps: { dashboard: true, email: false, push: true },
+        pushDevices: 0,
+      },
+    });
+    put.mockResolvedValue({
+      data: { dashboard: true, email: true, push: true, from: "known" },
+    });
+    const wrapper = mount(AppNotifications, {
+      props: { appId: "app1" },
+      global: { plugins: [createPinia()] },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain("Off for all apps in Account settings");
+
+    const from = wrapper.get<HTMLSelectElement>("#notify-from");
+    expect(from.element.value).toBe("anyone");
+    await from.setValue("known");
+    await flushPromises();
+    expect(put).toHaveBeenCalledWith("/notifications/settings/app1", {
+      from: "known",
+    });
+    expect(from.element.value).toBe("known");
   });
 });

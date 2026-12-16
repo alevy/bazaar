@@ -145,6 +145,7 @@ export const bazaarTableSchemas: Record<string, ColumnDef[]> = {
     dashboard: def("boolean", true),
     email: def("boolean", true),
     push: def("boolean", true),
+    from: opt("string"),
   }),
   [n.push_subscriptions]: columns<PushSubscriptionRecord>({
     userId: req("string"),

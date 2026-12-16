@@ -4,6 +4,7 @@ import type { TeamRecord } from "../types/db-records.ts";
 import { resolveOwnerDisplayName } from "./display-names.ts";
 import { sendNotificationEmails } from "./notification-emails.ts";
 import { pushNotification } from "../push/deliver.ts";
+import { takesFrom } from "./notification-settings.ts";
 
 export interface NotifyPermissionGrantedParams {
   stores: BazaarStores;
@@ -49,6 +50,8 @@ export async function notifyPermissionGranted(
 
   if (notification.createNotification) {
     for (const uId of allUsers) {
+      // Not to who doesn't take notifications from the granting user
+      if (!(await takesFrom(stores, uId, appId, callerId))) continue;
       // Stored with the recipient
       const record = {
         recipientId: uId,
