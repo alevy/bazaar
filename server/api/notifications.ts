@@ -3,6 +3,7 @@ import { reaches } from "../utils/related.ts";
 import { uuidv4 } from "uuidv7";
 
 import { ErrorTypes, dbErrorToApiError } from "../errors/api.ts";
+import { appPathValidation } from "../errors/validation.ts";
 import { pushNotification } from "../push/deliver.ts";
 import type { FilterObject } from "@bzr/bazaar-types";
 import type {
@@ -27,11 +28,7 @@ const notificationsListSchema = Joi.object({
 const notificationsCreateSchema = Joi.object({
   recipientId: Joi.string().required(),
   message: Joi.string().max(250).required(),
-  // A path on the app's origin, e.g. "/chats/42": what a click opens. No
-  // "//" or "/\", nor whitespace browsers strip to get one: another site
-  path: Joi.string()
-    .max(500)
-    .pattern(/^\/(?![/\\])\S*$/),
+  path: appPathValidation,
   push: Joi.boolean(),
 });
 

@@ -203,6 +203,7 @@ export function objectMirrorSubscribeListener<T extends Doc>(
   };
 }
 
+/** @deprecated Leave out `permissions.create`'s notification instead. */
 export const noSharingNotification = {
   createNotification: false,
   sendMessage: SendNotification.NEVER,

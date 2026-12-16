@@ -413,7 +413,7 @@ Binary file storage with virtual directory structure. Permissions use `collectio
 
 | Event | Description | Permission |
 |---|---|---|
-| `v1:permissions:create` | Grant a permission to a grantee | `_permissions` insert |
+| `v1:permissions:create` | Grant a permission to a grantee. `notification` `{message?, path?, push?}` notifies a user, or the members of a team or org; without it nobody is. Deprecated in it, still working: `createNotification` (`false`: none) and `sendMessage` (`always`, `invite-only`, `never`: emails; when set, `createNotification` defaults to `false`) | `_permissions` insert |
 | `v1:permissions:list` | List permissions with optional filters | `_permissions` read |
 | `v1:permissions:delete` | Revoke a permission | `_permissions` delete |
 
@@ -745,7 +745,7 @@ Team routes answer by team, caller and action as the table says, and change the 
 
 All three refused without push set up (`VAPID_*`): BadRequest "Push notifications aren't set up on this server". An endpoint must be `https` on a browser push service (`api/push.ts` `pushHosts`), else BadRequest "Not a push service endpoint". Bazaar posts nowhere else. An endpoint belongs to one user: subscribing it removes it from whoever had it (a shared device gets the last user's pushes). At most 10 devices per user and app; a new one drops the oldest.
 
-A stored notification, from `v1:notifications:create` (unless `push: false`) or a permission grant (`createNotification`), is pushed to the recipient's devices for its app, unless they turned push off for it. The push carries `{id, appId, appName, senderId, senderName, message, path, ts}`, encrypted for the device (RFC 8291), `Urgency: high`, kept 24 h for an offline device. Each recipient counts against the push rate limit (1000 per hour, 5000 per day, per sender and app); past it the notification stands without its push. A device the push service calls gone (404, 410) is deleted. Revoking the app's authorization deletes the user's devices for it.
+A stored notification, from `v1:notifications:create` or a permission grant, is pushed to the recipient's devices for its app, unless it was sent with `push: false` or they turned push off for the app. The push carries `{id, appId, appName, senderId, senderName, message, path, ts}`, encrypted for the device (RFC 8291), `Urgency: high`, kept 24 h for an offline device. Each recipient counts against the push rate limit (1000 per hour, 5000 per day, per sender and app); past it the notification stands without its push. A device the push service calls gone (404, 410) is deleted. Revoking the app's authorization deletes the user's devices for it.
 
 **Only related senders notify** (`server/utils/related.ts`, the rule emails have, below): in an app the recipient uses, anyone; in others, only themselves, a connected contact who trusts the sender, or a member of a team or org with the sender. Otherwise `v1:notifications:create` stores and pushes nothing and answers the same, so the sender can't tell; a permission grant (sender: the granting user) creates no notification and no email for that grantee.
 

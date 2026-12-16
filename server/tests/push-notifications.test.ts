@@ -24,12 +24,13 @@ import {
   isPushEndpoint,
 } from "../api/push.ts";
 import { notificationsCreate } from "../api/notifications.ts";
+import { permissionsCreate } from "../api/permissions.ts";
 import { genAuthToken } from "../controllers/login.ts";
 import { server } from "../server.ts";
-import { collectionNames } from "../db/names.ts";
+import { collectionNames, getDbName } from "../db/names.ts";
 import { getDbCases } from "./helpers/db-cases.ts";
-import { useTestContext } from "./helpers/context.ts";
-import { seedUser } from "./helpers/seed.ts";
+import { createAppDB, useTestContext } from "./helpers/context.ts";
+import { seedPrimaryTeam, seedUser } from "./helpers/seed.ts";
 import type { ServerConfig } from "../types/config.ts";
 
 const b = (s: string) => Buffer.from(s.replace(/\s/g, ""), "base64url");
@@ -387,6 +388,33 @@ for (const t of getDbCases()) {
         filter: { recipientId },
       });
       expect(stored.value).toMatchObject([{ message: "Sam likes your post" }]);
+    });
+
+    test("a granted permission's notification is pushed, unless push is false", async () => {
+      const { dbs, db } = ctx();
+      await createAppDB(dbs, getDbName(senderId, appId), senderId);
+      await seedPrimaryTeam(db, recipientId);
+      await subscribe(recipientId, 1);
+      const grant = (notification: object) =>
+        call(permissionsCreate, senderId, {
+          permission: {
+            collectionName: "lists",
+            granteeType: "user",
+            granteeId: recipientId,
+            types: ["read"],
+          },
+          notification,
+        });
+      const quiet = await grant({ message: "Quiet", push: false });
+      expect(quiet.error).toBeUndefined();
+      expect(push.sent).toEqual([]);
+
+      await grant({ message: "A list", path: "/lists/42" });
+      expect(push.sent).toHaveLength(1);
+      expect(push.sent[0]?.payload).toMatchObject({
+        message: "A list",
+        path: "/lists/42",
+      });
     });
 
     test("a path can't lead to another site", async () => {

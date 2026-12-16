@@ -90,30 +90,30 @@ Permission [filters](/docs/features/collections/#filtering) can use these values
 
 #### Notify target user
 
-When a permission for a user, team, or org (`GranteeType.USER`, `TEAM`, or `ORG`) is created, the grantees may be notified something was shared with them. This is done via a sharing notification argument in the `create` function:
+When you create a permission for a user, team, or org (`GranteeType.USER`, `TEAM`, or `ORG`), you can notify them with a second argument:
 
 ```js
-bzr.permissions.create(newPermission, notification);
+await bzr.permissions.create(newPermission, {
+  message: "Alex shared the list Groceries with you", // max 250 characters
+  path: "/lists/42", // what a click opens, on your app's origin
+});
 ```
 
-The notification has the following type:
+They see it in your app, on their Bazaar dashboard and on devices with push turned on. Without the argument, nobody is notified. All its fields are optional:
 
 ```ts
 type SharingNotification = {
-  createNotification: boolean;
-  sendMessage: SendNotification;
-  /**
-   * Defaults to "X shared something with you in app Y"
-   */
-  message?: string; // max 250 characters
+  message?: string; // default "X shared something with you in app Y"
+  path?: string;
+  push?: boolean; // default true; false: no alert on their devices
 };
 ```
 
-Without the argument, nobody is notified. The `createNotification` flag specifies if the target user gets a notification: in your app, on their Bazaar dashboard and on their devices.
+Only users who use your app or know the sharing user (a connected contact, or someone in a team or org with them) are notified. Others get the permission without a word. To reach them, use a [sharing link](#sharing-links).
 
-Only users who use your app or know the sharing user (a connected contact, or someone in a team or org with them) are notified or emailed. Others get the permission without a word. To reach them, use a [sharing link](#sharing-links).
-
-The `sendMessage` field defines under what circumstances an email will be sent to the target user. The options are `SendNotification.NEVER`, `SendNotification.ALWAYS`, and `SendNotification.INVITE_ONLY` which only sends an email if the target user does not use the app the permission is for (it is an indirect invitation or nudge to use the app). Emails count toward a limit of 100 recipients an hour and 300 a day per user and app. Past it, the permission is still created, without emails.
+:::note[Deprecated]
+`createNotification` and `sendMessage` still work. Instead of `createNotification: false`, leave the argument out. `sendMessage` emails the target user: `SendNotification.ALWAYS`, `NEVER`, or `INVITE_ONLY` (only if they don't use your app). With `sendMessage` set, a notification is only created with `createNotification: true`. Emails count toward a limit of 100 recipients an hour and 300 a day per user and app.
+:::
 
 ### List Permissions
 

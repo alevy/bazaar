@@ -4,6 +4,7 @@ import { collectionNames } from "../db/names.ts";
 import { ErrorTypes, dbErrorToApiError } from "../errors/api.ts";
 import {
   permissionTypeValidation,
+  appPathValidation,
   sendNotificationValidation,
   granteeTypeValidation,
   filterSchema,
@@ -44,10 +45,13 @@ const permissionsCreateSchema = Joi.object<PermissionsCreatePayload>({
     filter: filterSchema,
   }).xor("collectionName", "tableName"),
   notification: Joi.object({
-    createNotification: Joi.boolean().default(false),
-    sendMessage: sendNotificationValidation.default("never"),
     message: Joi.string().max(250),
-  }).default({ createNotification: false, sendMessage: "never" }),
+    path: appPathValidation,
+    push: Joi.boolean(),
+    // Deprecated; always sent by SDKs before `path` and `push`
+    createNotification: Joi.boolean(),
+    sendMessage: sendNotificationValidation,
+  }),
   ownerId: Joi.string(),
 });
 
@@ -116,7 +120,7 @@ export const permissionsCreate = createHandler<PermissionsCreatePayload>(
   },
   async ({ value, socket, appStores, stores, config, callback }) => {
     let { permission, ownerId } = value;
-    const notification = value.notification!;
+    const { notification } = value;
 
     // Build permission doc
     const p: Record<string, unknown> = {
@@ -198,10 +202,7 @@ export const permissionsCreate = createHandler<PermissionsCreatePayload>(
         return;
       }
 
-      if (
-        notification.createNotification ||
-        notification.sendMessage !== "never"
-      ) {
+      if (notification) {
         await notifyPermissionGranted({
           stores,
           config,

@@ -40,6 +40,7 @@ export enum OrderByType {
   DESC = "desc",
 }
 
+/** @deprecated Only for the deprecated `sendMessage` of {@link SharingNotification}. */
 export enum SendNotification {
   INVITE_ONLY = "invite-only",
   ALWAYS = "always",
@@ -246,10 +247,24 @@ export type PermissionsQuery = {
 
 // ── Sharing / Notifications ──────────────────────────────────────────
 
+/** The notification for who you share with. Without one they aren't notified */
 export type SharingNotification = {
-  createNotification: boolean;
-  sendMessage: SendNotification;
+  /** At most 250 characters. Default "X shared something with you in app Y" */
   message?: string;
+  /** Path in your app a click opens, e.g. "/lists/42" */
+  path?: string;
+  /** Default `true`; `false` doesn't alert their devices */
+  push?: boolean;
+  /**
+   * @deprecated Pass a notification to notify, none not to. `false` creates
+   * none.
+   */
+  createNotification?: boolean;
+  /**
+   * @deprecated Emails the grantees. To invite someone who doesn't use your
+   * app, share a link. When set, `createNotification` defaults to `false`.
+   */
+  sendMessage?: SendNotification;
 };
 
 /** A notification the logged-in user got in this app */

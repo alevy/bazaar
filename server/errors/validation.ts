@@ -75,6 +75,13 @@ export const sendNotificationValidation = Joi.string().valid(
   "invite-only",
 );
 
+// A path on the app's origin, e.g. "/chats/42": what a click on a
+// notification opens. No "//" or "/\", nor whitespace browsers strip to get
+// one: another site
+export const appPathValidation = Joi.string()
+  .max(500)
+  .pattern(/^\/(?![/\\])\S*$/);
+
 export const granteeTypeValidation = Joi.string().valid(
   ...Object.values(GranteeType),
 );

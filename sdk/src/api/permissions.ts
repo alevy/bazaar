@@ -12,7 +12,6 @@ import {
   LinksQuery,
   PermissionsQuery,
 } from "../types/index.js";
-import { noSharingNotification } from "../utils/index.js";
 import { API } from "./raw.js";
 
 /**
@@ -32,12 +31,9 @@ export class PermissionsAPI {
   /**
    * Creates permission for a collection query and a user.
    * @param {NewPermission} permission "Specifies the permission to be created"
-   * @param {SharingNotification} notification "Specifies if/how the user is notified. Defaults to {createNotification: false, sendMessage: SendNotification.Never}"
+   * @param {SharingNotification} notification "Notifies the user, or the members of the team or org. Without it, nobody is notified"
    */
-  async create(
-    permission: NewPermission,
-    notification: SharingNotification = noSharingNotification,
-  ) {
+  async create(permission: NewPermission, notification?: SharingNotification) {
     return this.api.permissionsCreate(permission, notification);
   }
 

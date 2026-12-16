@@ -33,6 +33,27 @@ describe("Permissions API", () => {
     expect(typeof result.id).toBe("string");
   });
 
+  it("notifies the grantee when given a notification", async () => {
+    const collectionName = uniqueCollectionName("perm_notify");
+    await clientA.bzr.collections.create(collectionName);
+    const permission = {
+      collectionName,
+      granteeId: clientB.userId,
+      types: [PermissionType.READ],
+      granteeType: GranteeType.USER as const,
+    };
+    await clientA.bzr.permissions.create(permission);
+    expect(await clientB.bzr.notifications.list()).toEqual([]);
+
+    await clientA.bzr.permissions.create(permission, {
+      message: "A list for you",
+      path: "/lists/42",
+    });
+    expect(await clientB.bzr.notifications.list()).toMatchObject([
+      { message: "A list for you", path: "/lists/42" },
+    ]);
+  });
+
   it("should list permissions", async () => {
     const colName = uniqueCollectionName("perm_list");
     await clientA.bzr.collections.create(colName);

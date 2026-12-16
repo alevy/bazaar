@@ -1491,6 +1491,69 @@ for (const t of testCases) {
       expect(stored.value).toEqual([]);
     });
 
+    describe("the notification for a granted permission", () => {
+      /** Grants to a user of the app; their new notifications */
+      const grant = async (notification?: object) => {
+        const of = async () =>
+          unwrap(await ctx().dbs.stores.notifications.of(userIdOther));
+        const before = (await of()).map((n) => n.id);
+        const res = await new Promise<{
+          id?: string;
+          error?: { message: string };
+        }>((resolve) => {
+          void permissionsCreate(ctx().serverConfig).call(
+            socketOwner,
+            {
+              permission: {
+                collectionName: collectionName1,
+                granteeType: "user",
+                granteeId: userIdOther,
+                types: ["read"],
+              },
+              ...(notification ? { notification } : {}),
+            },
+            resolve,
+          );
+        });
+        const created = (await of()).filter((n) => !before.includes(n.id));
+        return { res, created };
+      };
+
+      test("none without one", async () => {
+        expect((await grant()).created).toEqual([]);
+      });
+
+      test("carries its message and path", async () => {
+        const { created } = await grant({ message: "A list", path: "/l/42" });
+        expect(created).toEqual([
+          expect.objectContaining({ message: "A list", path: "/l/42" }),
+        ]);
+        expect((await grant({})).created).toEqual([
+          expect.objectContaining({
+            message: expect.stringContaining("shared something with you"),
+          }),
+        ]);
+      });
+
+      test("a path can't lead to another site", async () => {
+        const { res, created } = await grant({ path: "//evil.test" });
+        expect(res.error?.message).toMatch(/"notification.path"/);
+        expect(created).toEqual([]);
+      });
+
+      test.each([
+        [{ createNotification: true, sendMessage: "never" }, 1],
+        [{ createNotification: true, sendMessage: "invite-only" }, 1],
+        [{ createNotification: true }, 1],
+        [{ createNotification: false, sendMessage: "never" }, 0],
+        [{ createNotification: false, message: "Hi" }, 0],
+        [{ sendMessage: "never" }, 0],
+        [{ sendMessage: "always" }, 0],
+      ])("as before with the deprecated fields: %j", async (old, count) => {
+        expect((await grant(old)).created).toHaveLength(count);
+      });
+    });
+
     describe("emails for a granted permission", () => {
       /** Grants to a user; who was emailed */
       const grant = async (granteeId: string, sendMessage: string) => {

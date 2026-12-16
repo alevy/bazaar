@@ -744,7 +744,7 @@ export class API {
    */
   async permissionsCreate(
     permission: NewPermission,
-    notification: SharingNotification,
+    notification?: SharingNotification,
   ) {
     const payload = { permission, notification };
     Object.assign(payload, this.context);

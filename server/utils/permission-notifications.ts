@@ -1,3 +1,4 @@
+import { SendNotification, type SharingNotification } from "@bzr/bazaar-types";
 import type { BazaarStores } from "../bazaar/stores.ts";
 import type { ServerConfig } from "../types/config.ts";
 import type { TeamRecord } from "../types/db-records.ts";
@@ -14,11 +15,7 @@ export interface NotifyPermissionGrantedParams {
   /** Who the emails count for */
   callerId: string;
   grantee: Pick<TeamRecord, "admins" | "members">;
-  notification: {
-    createNotification: boolean;
-    sendMessage: string;
-    message?: string;
-  };
+  notification: SharingNotification;
 }
 
 /**
@@ -26,7 +23,7 @@ export interface NotifyPermissionGrantedParams {
  *
  * Resolves display names, builds a default message if none provided,
  * creates notification records for all grantee team members, and
- * dispatches emails based on the sendMessage policy. Skips members who aren't
+ * dispatches emails based on the deprecated sendMessage. Skips members who aren't
  * related to the caller: they get the permission without a word.
  */
 export async function notifyPermissionGranted(
@@ -34,6 +31,11 @@ export async function notifyPermissionGranted(
 ): Promise<void> {
   const { stores, config, ownerId, appId, callerId, grantee, notification } =
     params;
+  const { path, push, sendMessage = SendNotification.NEVER } = notification;
+  // Set by SDKs before `path` and `push`, whose `sendMessage` alone only emailed
+  const create =
+    notification.createNotification ?? notification.sendMessage == null;
+  if (!create && sendMessage === SendNotification.NEVER) return;
 
   let message = notification.message;
   if (message == null || message === "") {
@@ -52,7 +54,7 @@ export async function notifyPermissionGranted(
   if (!strangers.success) return;
   const users = members.filter((id) => !strangers.value.includes(id));
 
-  if (notification.createNotification) {
+  if (create) {
     for (const uId of users) {
       // Stored with the recipient
       const record = {
@@ -62,9 +64,10 @@ export async function notifyPermissionGranted(
         message,
         ts: new Date(),
         hidden: false,
+        ...(path != null ? { path } : {}),
       };
       const inserted = await stores.notifications.insert(record);
-      if (inserted.success) {
+      if (inserted.success && push !== false) {
         await pushNotification(
           config,
           { ...record, id: inserted.value },
@@ -80,7 +83,7 @@ export async function notifyPermissionGranted(
     appId,
     callerId,
     userIds: users,
-    sendMessage: notification.sendMessage,
+    sendMessage,
     subject: "Something was shared with you",
     message,
   });
