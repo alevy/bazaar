@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import Joi from "joi";
 import type { Request, Response, ServerConfig } from "../types/index.ts";
 import type { BazaarStores } from "../bazaar/stores.ts";
+import type { BlobStore } from "../blob/types.ts";
 import type { App, AppListing } from "../types/db-records.ts";
 import type { Result } from "../types/result.ts";
 import { ok } from "../types/result.ts";
@@ -44,6 +45,10 @@ function iconType(data: Buffer): string | undefined {
 
 export const iconPath = (appId: string) => `/api/v1/listings/${appId}/`;
 
+/** Where icons are stored */
+export const iconStore = (config: ServerConfig): BlobStore =>
+  config.publicBlobStore ?? config.blobStore;
+
 /** Blob key of an icon stored on this server (`publicUrl`), from its URL */
 export function iconKey(
   publicUrl: string | undefined,
@@ -52,7 +57,7 @@ export function iconKey(
 ): string | undefined {
   const prefix = `${publicUrl ?? ""}${iconPath(appId)}`;
   if (url == null || !url.startsWith(prefix)) return undefined;
-  return `listings/${appId}/${url.slice(prefix.length)}`;
+  return `icons/${appId}/${url.slice(prefix.length)}`;
 }
 
 /** Whether the app's owner may list apps */
@@ -142,7 +147,7 @@ export const updateListing = createRestHandler(
  */
 export const putListingIcon = createRestHandler(
   {},
-  async ({ userId, stores, blobStore, config, req, res }) => {
+  async ({ userId, stores, config, req, res }) => {
     const app = await managedApp(stores, req.params.appId!, userId, res);
     if (app === null) return;
     const pays = sendResult(res, await ownerPays(stores, app));
@@ -163,7 +168,7 @@ export const putListingIcon = createRestHandler(
     }
 
     const sha = createHash("sha256").update(file.buffer).digest("hex");
-    await blobStore.put(`listings/${app.id}/${sha}`, file.buffer, type);
+    await iconStore(config).put(`icons/${app.id}/${sha}`, file.buffer, type);
     const iconUrl = `${config.publicUrl?.() ?? ""}${iconPath(app.id)}${sha}`;
     const old = app.listing?.iconUrl;
     const saved = await saveListing(
@@ -175,7 +180,7 @@ export const putListingIcon = createRestHandler(
     // An icon another server stored stays there
     const oldKey = iconKey(config.publicUrl?.(), app.id, old);
     if (saved && old !== iconUrl && oldKey != null) {
-      await blobStore.delete(oldKey);
+      await iconStore(config).delete(oldKey);
     }
   },
 );
@@ -186,7 +191,7 @@ export const putListingIcon = createRestHandler(
  */
 export const deleteListingIcon = createRestHandler(
   {},
-  async ({ userId, stores, blobStore, config, req, res }) => {
+  async ({ userId, stores, config, req, res }) => {
     const app = await managedApp(stores, req.params.appId!, userId, res);
     if (app === null) return;
     const old = app.listing?.iconUrl;
@@ -194,7 +199,7 @@ export const deleteListingIcon = createRestHandler(
     delete listing.iconUrl;
     const saved = await saveListing(stores, app, listing, res);
     const oldKey = iconKey(config.publicUrl?.(), app.id, old);
-    if (saved && oldKey != null) await blobStore.delete(oldKey);
+    if (saved && oldKey != null) await iconStore(config).delete(oldKey);
   },
 );
 
@@ -212,7 +217,7 @@ export const getListingIcon = function (config: ServerConfig) {
       res.status(404).json({ message: "Icon not found" });
       return;
     }
-    const blob = await config.blobStore.get(`listings/${appId}/${sha}`);
+    const blob = await iconStore(config).get(`icons/${appId}/${sha}`);
     if (blob == null) {
       res.status(404).json({ message: "Icon not found" });
       return;

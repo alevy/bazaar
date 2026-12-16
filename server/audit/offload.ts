@@ -5,7 +5,8 @@ import { auditTableNames } from "../db/names.ts";
 
 /**
  * Creates a job that offloads audit log rows to cold storage (S3/disk) as JSONL files.
- * Groups logs by entity (orgId or actorId) and date, one file per entity per day.
+ * Groups logs by entity (orgId or actorId) and date: one file per entity, day and
+ * run, `audit-logs/{entity}/{date}/{run}.jsonl`. A run never rewrites a file.
  */
 export function offloadAuditLogs(
   auditTableDb: TableDB,
@@ -41,18 +42,15 @@ export function offloadAuditLogs(
       group.push(row);
     }
 
-    // Append to JSONL files in blob store
+    // Sorts by time: 20261216T101500.123Z
+    const run = new Date().toISOString().replace(/[-:]/g, "");
     for (const [key, rows] of groups) {
-      const blobKey = `audit-logs/${key}.jsonl`;
-      const newLines = rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
-
-      // Read existing file if any
-      const existing = await blobStore.get(blobKey);
-      const content = existing
-        ? Buffer.concat([existing.data, Buffer.from(newLines)])
-        : Buffer.from(newLines);
-
-      await blobStore.put(blobKey, content, "application/x-ndjson");
+      const lines = rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
+      await blobStore.put(
+        `audit-logs/${key}/${run}.jsonl`,
+        Buffer.from(lines),
+        "application/x-ndjson",
+      );
 
       // Mark rows as offloaded
       for (const row of rows) {

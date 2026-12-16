@@ -6,8 +6,9 @@ import { offloadAuditLogs } from "../audit/offload.ts";
 import type { BlobStore } from "../blob/types.ts";
 import type { TableDB } from "../db/table/types.ts";
 
-const memoryBlobStore = (): BlobStore => {
-  const blobs = new Map<string, { data: Buffer; contentType: string }>();
+const memoryBlobStore = (
+  blobs = new Map<string, { data: Buffer; contentType: string }>(),
+): BlobStore => {
   return {
     put: async (key, data, contentType) => {
       blobs.set(key, { data, contentType });
@@ -62,6 +63,41 @@ for (const t of getTableDbCases()) {
         ),
       );
       expect(rows.map((r) => r.id)).toEqual(["old"]);
+    });
+
+    it("writes each run to its own file, never rewriting one", async () => {
+      const blobs = new Map<string, { data: Buffer; contentType: string }>();
+      const store = memoryBlobStore(blobs);
+      const ts = "2026-12-01T10:00:00.000Z";
+      const row = (id: string) => ({
+        id,
+        ts,
+        sink: "internal",
+        actorId: "u1",
+        source: "socket",
+        event: "v1:collection:getAll",
+        category: "data_read",
+        success: true,
+        retentionDays: 30,
+        offloaded: false,
+      });
+      unwrap(await db.insert(auditTableNames.audit_logs, row("a")));
+      await offloadAuditLogs(db, store)();
+      await new Promise((r) => setTimeout(r, 5));
+      unwrap(await db.insert(auditTableNames.audit_logs, row("b")));
+      await offloadAuditLogs(db, store)();
+
+      const keys = [...blobs.keys()].sort();
+      expect(keys).toHaveLength(2);
+      for (const key of keys) {
+        expect(key).toMatch(
+          /^audit-logs\/u1\/2026-12-01\/\d{8}T\d{6}\.\d{3}Z\.jsonl$/,
+        );
+      }
+      const ids = keys.map(
+        (k) => JSON.parse(blobs.get(k)!.data.toString()).id as string,
+      );
+      expect(ids).toEqual(["a", "b"]);
     });
   });
 }

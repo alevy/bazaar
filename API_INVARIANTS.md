@@ -869,6 +869,7 @@ Categories: `mutation`, `read`, `ddl`, `permission`, `auth`, `admin`.
 
 - **Whether a call is logged asks the limits** (`Limits.auditRetention`; everything, kept 90 days, without limits), cached per user and owner for 5 minutes.
 - **Cleanup only deletes offloaded records** — records are never deleted until written to cold storage.
+- **Offload never rewrites a file** — each run writes its own `audit-logs/{orgId|actorId}/{YYYY-MM-DD}/{run time}.jsonl`.
 - **Audit logging is fire-and-forget** — failures do not affect user-facing operations.
 
 ### Gaps

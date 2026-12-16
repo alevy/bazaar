@@ -188,6 +188,31 @@ for (const { factory, name } of getDbCases()) {
       ).toBe(404);
     });
 
+    it("keeps icons in the public store, at icons/", async () => {
+      const publicDir = fs.mkdtempSync(path.join(os.tmpdir(), "public-"));
+      const sc = ctx().serverConfig as unknown as Record<string, unknown>;
+      sc.publicBlobStore = getFsBlobStore(publicDir);
+      app.close();
+      app = server(ctx().serverConfig);
+      try {
+        const res = await putIcon(payer, "paid-app", png);
+        const sha = (res.body.listing.iconUrl as string).split("/").pop()!;
+        const key = path.join("icons", "paid-app", sha);
+        expect(fs.readFileSync(path.join(publicDir, key))).toEqual(png);
+        expect(fs.existsSync(path.join(blobDir, key))).toBe(false);
+        expect((await request(app).get(res.body.listing.iconUrl)).status).toBe(
+          200,
+        );
+
+        await request(app)
+          .delete("/api/v1/apps/paid-app/listing/icon")
+          .set("Authorization", `Bearer ${token(payer)}`);
+        expect(fs.existsSync(path.join(publicDir, key))).toBe(false);
+      } finally {
+        fs.rmSync(publicDir, { recursive: true, force: true });
+      }
+    });
+
     it("refuses icons that aren't PNG, JPEG or WebP, or too large", async () => {
       const svg = await putIcon(payer, "paid-app", Buffer.from("<svg></svg>"));
       expect(svg.status).toBe(400);

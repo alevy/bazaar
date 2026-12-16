@@ -121,6 +121,8 @@ export interface ServerConfig {
   /** Where users ask for more (`SUPPORT_EMAIL`), named in limit errors when set */
   supportEmail?: string;
   blobStore: BlobStore;
+  /** What anyone may read: listing icons. `blobStore` without it */
+  publicBlobStore?: BlobStore;
   auditLog?: AuditLogConfig;
   auditBlobStore?: BlobStore;
   auditLogger?: AuditLogger;
