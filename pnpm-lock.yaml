@@ -33,6 +33,9 @@ importers:
 
   cli:
     dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
       '@node-oauth/oauth2-server':
         specifier: ^5.3.1
         version: 5.3.1
@@ -81,10 +84,19 @@ importers:
       socket.io:
         specifier: ^4.8.4
         version: 4.8.4
+      socket.io-client:
+        specifier: ^4.8.4
+        version: 4.8.4
       uuidv7:
         specifier: ^1.2.1
         version: 1.2.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
+      '@bzr/bazaar-mcp':
+        specifier: workspace:*
+        version: link:../mcp
       '@bzr/bazaar-mock':
         specifier: workspace:*
         version: link:../mock

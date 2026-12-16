@@ -15,3 +15,4 @@ export type { MockCommand } from "./dev/mock-process.ts";
 export { runMockChild } from "./dev/mock-child.ts";
 export type { LocalFiles } from "./tools/format.ts";
 export { BrowserConnect, type Login } from "./auth/browser-connect.ts";
+export { BazaarToolError } from "./errors.ts";

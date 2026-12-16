@@ -152,7 +152,7 @@ test("login needs a server; --server only on login", async () => {
   expect(bare.err).toContain("bzr: Can't reach https://localhost:1");
   const other = await bzr(["whoami", "--server", server]);
   expect(other.code).toBe(2);
-  expect(other.err).toContain("bzr: --server is for bzr login");
+  expect(other.err).toContain("bzr: --server is for bzr login and bzr mcp");
 });
 
 test("refused consent logs nothing in", async () => {
