@@ -3,8 +3,6 @@ import { reaches } from "../utils/related.ts";
 import { uuidv4 } from "uuidv7";
 
 import { ErrorTypes, dbErrorToApiError } from "../errors/api.ts";
-import { sendNotificationValidation } from "../errors/validation.ts";
-import { sendNotificationEmails } from "../utils/notification-emails.ts";
 import { pushNotification } from "../push/deliver.ts";
 import type { FilterObject } from "@bzr/bazaar-types";
 import type {
@@ -35,8 +33,6 @@ const notificationsCreateSchema = Joi.object({
     .max(500)
     .pattern(/^\/(?![/\\])\S*$/),
   push: Joi.boolean(),
-  // Emails the recipient; from SDKs before `push`, gone from the SDK
-  sendMessage: sendNotificationValidation,
 });
 
 const notificationIdSchema = Joi.object({
@@ -125,7 +121,7 @@ export const notificationsCreate =
   createBazaarHandler<NotificationsCreatePayload>(
     { schema: notificationsCreateSchema, event: "notifications:create" },
     async ({ value, socket, stores, config, callback }) => {
-      const { recipientId, message, path, push, sendMessage } = value;
+      const { recipientId, message, path, push } = value;
       const created = { message: "Created notification successfully" };
 
       const getUserResult = await stores.users.getById(recipientId);
@@ -177,18 +173,6 @@ export const notificationsCreate =
           { ...notification, id: insertResult.value },
           socket.userId,
         );
-      }
-      if (sendMessage != null) {
-        await sendNotificationEmails({
-          stores,
-          config,
-          appId: socket.appId,
-          callerId: socket.userId,
-          userIds: [recipientId],
-          sendMessage,
-          subject: "You have got a new notification",
-          message,
-        });
       }
       callback(created);
     },

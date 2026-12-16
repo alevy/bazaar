@@ -21,7 +21,6 @@ import type {
   PermissionTemplate,
   NewPermissionGroup,
   ProductRepeatInterval,
-  SendNotification,
   ColumnDef,
   ColumnChanges,
 } from "@bzr/bazaar-types";
@@ -205,7 +204,6 @@ export type NotificationsCreatePayload = {
   message: string;
   path?: string;
   push?: boolean;
-  sendMessage?: SendNotification;
 };
 
 export type NotificationsHidePayload = { notificationId: string };

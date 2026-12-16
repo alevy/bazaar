@@ -460,32 +460,6 @@ for (const t of getDbCases()) {
       expect(push.sent).toEqual([]);
     });
 
-    test("email off: the notification stands, the email doesn't go", async () => {
-      const sent = vi.spyOn(config.email, "sendBzrEmail").mockClear();
-      await call(notificationsCreate, senderId, {
-        recipientId,
-        message: "Hi",
-        sendMessage: "always",
-      });
-      expect(sent).toHaveBeenCalledTimes(1);
-
-      await ctx().db.insertOne(collectionNames.notification_settings, {
-        userId: recipientId,
-        appId,
-        email: false,
-        push: true,
-      });
-      sent.mockClear();
-      const res = await call(notificationsCreate, senderId, {
-        recipientId,
-        message: "Hi",
-        sendMessage: "always",
-      });
-      expect(res.error).toBeUndefined();
-      expect(sent).not.toHaveBeenCalled();
-      vi.restoreAllMocks();
-    });
-
     test("in an app they don't use: only from people they know", async () => {
       const stored = async () =>
         (
@@ -496,22 +470,16 @@ for (const t of getDbCases()) {
           ).value as { message: string }[]
         ).map((n) => n.message);
       const notify = (message: string) =>
-        call(notificationsCreate, senderId, {
-          recipientId,
-          message,
-          sendMessage: "always",
-        });
+        call(notificationsCreate, senderId, { recipientId, message });
       await subscribe(recipientId, 1);
       await ctx().db.deleteOne(
         collectionNames.app_authorizations,
         recipientAuthId,
       );
-      const sent = vi.spyOn(config.email, "sendBzrEmail").mockClear();
 
       const dropped = await notify("From a stranger");
       expect(await stored()).toEqual([]);
       expect(push.sent).toEqual([]);
-      expect(sent).not.toHaveBeenCalled();
 
       await ctx().db.insertOne(collectionNames.contacts, {
         userId: senderId,
@@ -522,8 +490,6 @@ for (const t of getDbCases()) {
       expect(await notify("From a contact")).toEqual(dropped);
       expect(await stored()).toEqual(["From a contact"]);
       expect(push.sent).toHaveLength(1);
-      expect(sent).toHaveBeenCalledTimes(1);
-      vi.restoreAllMocks();
     });
 
     describe("settings over REST", () => {

@@ -728,7 +728,7 @@ Team routes answer by team, caller and action as the table says, and change the 
 
 | Event | Description |
 |---|---|
-| `v1:notifications:create` | Create a notification `{recipientId, message, path?, push?}` for a related recipient (below), and push it to their devices unless `push` is `false`. `path`: a path on the app's origin (`/…`, not `//`, no whitespace), stored and pushed. Answers `{message}` only. `sendMessage` (`always`, `invite-only`, `never`) still emails as before; the SDK no longer sends it |
+| `v1:notifications:create` | Create a notification `{recipientId, message, path?, push?}` for a related recipient (below), and push it to their devices unless `push` is `false`. `path`: a path on the app's origin (`/…`, not `//`, no whitespace), stored and pushed. Never emails. Answers `{message}` only |
 | `v1:notifications:list` | List own notifications |
 | `v1:notifications:subscribe` | Subscribe to real-time notification changes |
 | `v1:notifications:unsubscribe` | Cancel a subscription |
@@ -747,7 +747,7 @@ All three refused without push set up (`VAPID_*`): BadRequest "Push notification
 
 A stored notification, from `v1:notifications:create` (unless `push: false`) or a permission grant (`createNotification`), is pushed to the recipient's devices for its app, unless they turned push off for it. The push carries `{id, appId, appName, senderId, senderName, message, path, ts}`, encrypted for the device (RFC 8291), `Urgency: high`, kept 24 h for an offline device. Each recipient counts against the push rate limit (1000 per hour, 5000 per day, per sender and app); past it the notification stands without its push. A device the push service calls gone (404, 410) is deleted. Revoking the app's authorization deletes the user's devices for it.
 
-**Only related senders notify** (`server/utils/related.ts`, the rule emails have, below): in an app the recipient uses, anyone; in others, only themselves, a connected contact who trusts the sender, or a member of a team or org with the sender. Otherwise `v1:notifications:create` stores, pushes and emails nothing and answers the same, so the sender can't tell; a permission grant (sender: the granting user) creates no notification and no email for that grantee.
+**Only related senders notify** (`server/utils/related.ts`, the rule emails have, below): in an app the recipient uses, anyone; in others, only themselves, a connected contact who trusts the sender, or a member of a team or org with the sender. Otherwise `v1:notifications:create` stores and pushes nothing and answers the same, so the sender can't tell; a permission grant (sender: the granting user) creates no notification and no email for that grantee.
 
 **Recipient settings, per app:** email and push, on until turned off. Only the recipient changes them, on the dashboard (REST below). Apps can neither read nor change them. Stored in `notification_settings`.
 
@@ -768,7 +768,7 @@ Both need the sender to be allowed (`Limits.mayEmail`; everyone without limits).
 
 **One email per recipient**, so nobody sees the other recipients' addresses. Each calendar invite names only its recipient and the organizer; all share one event UID.
 
-Each recipient counts against the email rate limit (100 per hour, 300 per day, per user and app; Global Invariants), checked before anything is sent. A `v1:notifications:create` or `v1:permissions:create` that also emails doesn't fail at the limit: the notification or permission stands, the email is skipped.
+Each recipient counts against the email rate limit (100 per hour, 300 per day, per user and app; Global Invariants), checked before anything is sent. A `v1:permissions:create` that also emails doesn't fail at the limit: the permission stands, the email is skipped.
 
 **Email Sending Model:**
 - **Org members with verified domain:** Emails sent `From: user@orgdomain.com` directly. Org admins verify domains via REST endpoints below.
@@ -806,7 +806,7 @@ Each recipient counts against the email rate limit (100 per hour, 300 per day, p
 
 - No REST endpoint to create or delete notifications
 - No REST endpoint to send email
-- No settings for an app the recipient never used: the dashboard lists apps they signed in to. People they know can still email them through it (`always`, `invite-only`)
+- No settings for an app the recipient never used: the dashboard lists apps they signed in to. People they know can still email them through it (permission grants, `email:*`)
 
 ---
 

@@ -300,16 +300,20 @@ for (const { factory, name } of getDbCases()) {
           expect(sendUserEmail).toHaveBeenCalledTimes(1);
         });
 
-        it("keeps a notification when its email is over the limit", async () => {
+        it("keeps a granted permission when its email is over the limit", async () => {
           const { dbs } = ctx();
           const { config, sendBzrEmail } = mailConfig("enforce");
           const emit = socketClient(config);
           config.watchdog.inc(rateLimitNames.email, me, appId, 100);
 
-          const { response } = await emit("v1:notifications:create", {
-            recipientId: other,
-            message: "Posted",
-            sendMessage: "always",
+          const { response } = await emit("v1:permissions:create", {
+            permission: {
+              collectionName: "notes",
+              granteeType: "user",
+              granteeId: other,
+              types: ["read"],
+            },
+            notification: { createNotification: true, sendMessage: "always" },
           });
           expect(response?.error).toBeUndefined();
           expect(sendBzrEmail).not.toHaveBeenCalled();

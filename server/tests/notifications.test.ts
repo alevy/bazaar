@@ -472,76 +472,17 @@ for (const t of testCases) {
       );
     });
 
-    describe("notificationsCreate", () => {
-      const create = (payload: object) =>
-        new Promise<{ message?: string; error?: unknown }>((resolve) => {
+    test("create emails no one: no such option", async () => {
+      const res = await new Promise<{ error?: { message: string } }>(
+        (resolve) => {
           void notificationsCreate(ctx().serverConfig).call(
             socket1,
-            payload,
+            { recipientId: userId1, message: "Hi", sendMessage: "always" },
             resolve,
           );
-        });
-      const spy = () =>
-        vi.spyOn(ctx().serverConfig.email, "sendBzrEmail").mockClear();
-      afterEach(() => {
-        vi.restoreAllMocks();
-      });
-
-      const got = async () => {
-        const rows = await ctx().db.getAll(collectionNames.notifications, {
-          filter: { recipientId: userId2 },
-        });
-        return (rows.value as { message: string }[]).map((n) => n.message);
-      };
-
-      test("a stranger who doesn't use the app gets nothing, unseen by the sender", async () => {
-        const sent = spy();
-        for (const sendMessage of ["always", "invite-only"]) {
-          const res = await create({
-            recipientId: userId2,
-            message: "From a stranger",
-            sendMessage,
-          });
-          expect(res).toEqual({ message: "Created notification successfully" });
-        }
-        expect(await got()).not.toContain("From a stranger");
-        expect(sent).not.toHaveBeenCalled();
-      });
-
-      test("a connected contact is emailed", async () => {
-        await ctx().db.insertOne(collectionNames.contacts, {
-          userId: userId1,
-          contactUserId: userId2,
-          connected: true,
-        });
-        const sent = spy();
-        await create({
-          recipientId: userId2,
-          message: "Hi",
-          sendMessage: "always",
-        });
-        expect(sent).toHaveBeenCalledTimes(1);
-        expect(sent.mock.calls[0]?.[0]).toBe("user2@bazaar.test");
-        expect(await got()).toContain("Hi");
-      });
-
-      test("a user of the app is emailed", async () => {
-        await ctx().db.insertOne(collectionNames.app_authorizations, {
-          appId,
-          userId: userId2,
-        });
-        const sent = spy();
-        await create({
-          recipientId: userId2,
-          message: "Hi",
-          sendMessage: "always",
-        });
-        expect(sent).toHaveBeenCalledTimes(1);
-        // Only when asked for
-        await create({ recipientId: userId2, message: "No email" });
-        expect(await got()).toEqual(expect.arrayContaining(["Hi", "No email"]));
-        expect(sent).toHaveBeenCalledTimes(1);
-      });
+        },
+      );
+      expect(res.error?.message).toContain('"sendMessage" is not allowed');
     });
   });
 }
