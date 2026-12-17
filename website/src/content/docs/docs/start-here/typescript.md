@@ -38,6 +38,6 @@ const listener: SubscribeListener<Task> = {
 await tasks.subscribeAll(filter, listener);
 ```
 
-Enums such as `PermissionType`, `GranteeType`, `OrderByType`, `LoginType`, and `SendNotification` are exported as values. Their values are plain strings, e.g. `PermissionType.READ` is `"read"`.
+Enums such as `PermissionType`, `GranteeType`, `OrderByType`, and `LoginType` are exported as values. Their values are plain strings, e.g. `PermissionType.READ` is `"read"`.
 
 See the [API reference](/api) for every type.

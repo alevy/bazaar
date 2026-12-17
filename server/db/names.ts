@@ -87,6 +87,8 @@ export const collectionNames = {
   granted_permissions: "granted_permissions",
   links: "links",
   notifications: "notifications",
+  notification_settings: "notification_settings",
+  push_subscriptions: "push_subscriptions",
   sent_emails: "sent_emails",
 
   products: "products", // recurring or one-time

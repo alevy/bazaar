@@ -5,6 +5,8 @@ export interface BazaarSocket extends Socket {
   userId: string;
   appId: string;
   scope: string[];
+  /** The session of its access token */
+  sessionId?: string;
   accessTokenExpiresAt: Date;
   changefeeds: Record<string, SubscriptionCursor>;
   acquiredDBs: Set<string>;

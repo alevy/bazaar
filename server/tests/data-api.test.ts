@@ -130,6 +130,13 @@ for (const t of testCases) {
           invites: [],
         }),
       );
+      // Signed in to the app, so anyone in it can notify them
+      unwrap(
+        await db.insertOne(collectionNames.app_authorizations, {
+          appId,
+          userId: userIdOther,
+        }),
+      );
       unwrap(
         await db.insertOne(collectionNames.users, {
           id: userId3,
@@ -1459,5 +1466,101 @@ for (const t of testCases) {
         );
       }),
     );
+
+    test("no notification for a grantee who doesn't use the app and doesn't know the granter", async () => {
+      const { serverConfig } = ctx();
+      await new Promise((resolve) => {
+        void permissionsCreate(serverConfig).call(
+          socketOwner,
+          {
+            permission: {
+              collectionName: collectionName1,
+              granteeType: "user",
+              granteeId: userId3,
+              types: ["read"],
+              filter: { id: "3" },
+            },
+            notification: { createNotification: true },
+          },
+          resolve,
+        );
+      });
+      const stored = await ctx().db.getAll(collectionNames.notifications, {
+        filter: { recipientId: userId3 },
+      });
+      expect(stored.value).toEqual([]);
+    });
+
+    describe("the notification for a granted permission", () => {
+      /** Grants to a user of the app; their new notifications */
+      const grant = async (notification?: object) => {
+        const of = async () =>
+          unwrap(await ctx().dbs.stores.notifications.of(userIdOther));
+        const before = (await of()).map((n) => n.id);
+        const res = await new Promise<{
+          id?: string;
+          error?: { message: string };
+        }>((resolve) => {
+          void permissionsCreate(ctx().serverConfig).call(
+            socketOwner,
+            {
+              permission: {
+                collectionName: collectionName1,
+                granteeType: "user",
+                granteeId: userIdOther,
+                types: ["read"],
+              },
+              ...(notification ? { notification } : {}),
+            },
+            resolve,
+          );
+        });
+        const created = (await of()).filter((n) => !before.includes(n.id));
+        return { res, created };
+      };
+
+      test("none without one", async () => {
+        expect((await grant()).created).toEqual([]);
+      });
+
+      test("carries its message and path", async () => {
+        const { created } = await grant({ message: "A list", path: "/l/42" });
+        expect(created).toEqual([
+          expect.objectContaining({ message: "A list", path: "/l/42" }),
+        ]);
+        expect((await grant({})).created).toEqual([
+          expect.objectContaining({
+            message: expect.stringContaining("shared something with you"),
+          }),
+        ]);
+      });
+
+      test("a path can't lead to another site", async () => {
+        const { res, created } = await grant({ path: "//evil.test" });
+        expect(res.error?.message).toMatch(/"notification.path"/);
+        expect(created).toEqual([]);
+      });
+
+      test.each([
+        [{ createNotification: true, sendMessage: "never" }, 1],
+        [{ createNotification: true, sendMessage: "invite-only" }, 1],
+        [{ createNotification: true }, 1],
+        [{ createNotification: false, sendMessage: "never" }, 0],
+        [{ createNotification: false, message: "Hi" }, 0],
+        [{ sendMessage: "never" }, 0],
+        [{ createNotification: true, sendMessage: "always" }, 1],
+        [{ sendMessage: "always" }, 0],
+      ])(
+        "the deprecated fields create as before, email no one: %j",
+        async (old, count) => {
+          const emailed = vi
+            .spyOn(ctx().serverConfig.email, "sendBzrEmail")
+            .mockClear();
+          expect((await grant(old)).created).toHaveLength(count);
+          expect(emailed).not.toHaveBeenCalled();
+          emailed.mockRestore();
+        },
+      );
+    });
   });
 }

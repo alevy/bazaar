@@ -17,6 +17,8 @@ import type {
   GrantedPermissionRecord,
   LinkRecord,
   NotificationRecord,
+  NotificationSettingsRecord,
+  PushSubscriptionRecord,
   ProductRecord,
   PurchaseRecord,
   AppAuthRecord,
@@ -44,6 +46,8 @@ export interface LocalStores {
   toolGrants: FullStore<ToolGrantRecord>;
   links: FullStore<LinkRecord>;
   notifications: FullStore<NotificationRecord>;
+  notificationSettings: FullStore<NotificationSettingsRecord>;
+  pushSubscriptions: FullStore<PushSubscriptionRecord>;
   products: FullStore<ProductRecord>;
   purchases: FullStore<PurchaseRecord>;
   grantedPermissions: FullStore<GrantedPermissionRecord>;
@@ -97,6 +101,8 @@ export function createLocalStores(
     toolGrants: t(n.tool_grants),
     links: t(n.links),
     notifications: t(n.notifications),
+    notificationSettings: t(n.notification_settings),
+    pushSubscriptions: t(n.push_subscriptions),
     products: t(n.products),
     purchases: t(n.purchases),
     grantedPermissions: t(n.granted_permissions),

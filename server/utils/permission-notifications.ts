@@ -1,36 +1,38 @@
+import type { SharingNotification } from "@bzr/bazaar-types";
 import type { BazaarStores } from "../bazaar/stores.ts";
 import type { ServerConfig } from "../types/config.ts";
-import type { TeamRecord } from "../types/db-records.ts";
+import type { NotificationRecord, TeamRecord } from "../types/db-records.ts";
 import { resolveOwnerDisplayName } from "./display-names.ts";
-import { sendNotificationEmails } from "./notification-emails.ts";
+import { pushNotifications } from "../push/deliver.ts";
+import { unrelated } from "./related.ts";
 
 export interface NotifyPermissionGrantedParams {
   stores: BazaarStores;
   config: ServerConfig;
   ownerId: string;
   appId: string;
-  /** Who the emails count for */
+  /** Who grants: the sender, also when they share from another owner's DB */
   callerId: string;
   grantee: Pick<TeamRecord, "admins" | "members">;
-  notification: {
-    createNotification: boolean;
-    sendMessage: string;
-    message?: string;
-  };
+  notification: SharingNotification;
 }
 
 /**
- * Create in-app notifications and/or send emails when a permission is granted.
+ * Notify the grantee's members of a granted permission.
  *
- * Resolves display names, builds a default message if none provided,
- * creates notification records for all grantee team members, and
- * dispatches emails based on the sendMessage policy.
+ * Resolves display names, builds a default message if none provided, and
+ * creates and pushes a notification for each. Skips members who aren't
+ * related to the caller: they get the permission without a word.
  */
 export async function notifyPermissionGranted(
   params: NotifyPermissionGrantedParams,
 ): Promise<void> {
   const { stores, config, ownerId, appId, callerId, grantee, notification } =
     params;
+  const { path, push, sendMessage } = notification;
+  // Deprecated fields: `sendMessage` alone never created a notification, only
+  // an email, which it no longer sends
+  if (!(notification.createNotification ?? sendMessage == null)) return;
 
   let message = notification.message;
   if (message == null || message === "") {
@@ -44,30 +46,25 @@ export async function notifyPermissionGranted(
     message = `${name} shared something with you in app ${appName}.`;
   }
 
-  const allUsers = [...grantee.admins, ...grantee.members];
+  const members = [...grantee.admins, ...grantee.members];
+  const strangers = await unrelated(stores, callerId, appId, members);
+  if (!strangers.success) return;
+  const users = members.filter((id) => !strangers.value.includes(id));
 
-  if (notification.createNotification) {
-    for (const uId of allUsers) {
-      // Stored with the recipient
-      await stores.notifications.insert({
-        recipientId: uId,
-        senderId: ownerId,
-        appId,
-        message,
-        ts: new Date(),
-        hidden: false,
-      });
-    }
+  const created: NotificationRecord[] = [];
+  for (const uId of users) {
+    // Stored with the recipient
+    const record = {
+      recipientId: uId,
+      senderId: callerId,
+      appId,
+      message,
+      ts: new Date(),
+      hidden: false,
+      ...(path != null ? { path } : {}),
+    };
+    const inserted = await stores.notifications.insert(record);
+    if (inserted.success) created.push({ ...record, id: inserted.value });
   }
-
-  await sendNotificationEmails({
-    stores,
-    config,
-    appId,
-    callerId,
-    userIds: allUsers,
-    sendMessage: notification.sendMessage,
-    subject: "Something was shared with you",
-    message,
-  });
+  if (push !== false) pushNotifications(config, created, callerId);
 }

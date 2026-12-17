@@ -25,6 +25,7 @@ import {
 const startupLogger = logger.child({ module: "startup" });
 import { dashboardUrl } from "./utils/dashboard-url.ts";
 import { emailHandlerFromEnv } from "./email/env.ts";
+import { pushFromEnv } from "./push/env.ts";
 import { rateLimitWatchdog } from "./utils/watchdog.ts";
 import { createBytesServed } from "./utils/bytes-served.ts";
 import { createApiUsage } from "./utils/api-usage.ts";
@@ -97,6 +98,12 @@ if (!emailHandlerResult.success) {
 const emailHandler = emailHandlerResult.value;
 if (process.env.EMAIL_PROVIDER === "mock") {
   startupLogger.info("Using mock email (EMAIL_PROVIDER=mock)");
+}
+
+const pushResult = pushFromEnv(process.env);
+if (!pushResult.success) {
+  startupLogger.fatal(pushResult.error);
+  process.exit(1);
 }
 
 function getDbFactory(dbType: string, usage: "bazaar" | "app"): DBFactory {
@@ -265,6 +272,7 @@ void (async () => {
     auditDb,
     watchdog: rateLimitWatchdog(rateLimitMode),
     email: emailHandler,
+    push: pushResult.value,
     dashboardUrl: dashboardUrl(),
     supportEmail:
       process.env.SUPPORT_EMAIL != null && process.env.SUPPORT_EMAIL !== ""

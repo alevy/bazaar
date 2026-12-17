@@ -243,14 +243,12 @@ for (const { factory, name } of getDbCases()) {
         function mailConfig(mode: WatchdogMode) {
           const config = withWatchdog(mode);
           const sendUserEmail = vi.fn(async () => ({ success: true }));
-          const sendBzrEmail = vi.fn(async () => ({ success: true }));
           return {
             config: {
               ...config,
-              email: { ...config.email, sendUserEmail, sendBzrEmail },
+              email: { ...config.email, sendUserEmail },
             } as unknown as ServerConfig,
             sendUserEmail,
-            sendBzrEmail,
           };
         }
         const message = { subject: "Hi", text: "Hello" };
@@ -298,24 +296,6 @@ for (const { factory, name } of getDbCases()) {
           });
           expect(invite.response?.error?.type).toBe(ErrorTypes.RequestLimit);
           expect(sendUserEmail).toHaveBeenCalledTimes(1);
-        });
-
-        it("keeps a notification when its email is over the limit", async () => {
-          const { dbs } = ctx();
-          const { config, sendBzrEmail } = mailConfig("enforce");
-          const emit = socketClient(config);
-          config.watchdog.inc(rateLimitNames.email, me, appId, 100);
-
-          const { response } = await emit("v1:notifications:create", {
-            recipientId: other,
-            message: "Posted",
-            sendMessage: "always",
-          });
-          expect(response?.error).toBeUndefined();
-          expect(sendBzrEmail).not.toHaveBeenCalled();
-          expect(unwrap(await dbs.stores.notifications.of(other))).toHaveLength(
-            1,
-          );
         });
 
         it("sends in log mode past the limit", async () => {

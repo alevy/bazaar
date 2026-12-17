@@ -40,3 +40,18 @@ export async function unrelated(
   }
   return ok(out);
 }
+
+/**
+ * Whether `recipientId` gets notifications from `senderId` through `appId`:
+ * only when related (above), so strangers can't reach people who don't use
+ * the app. A failed lookup counts as no.
+ */
+export async function reaches(
+  stores: BazaarStores,
+  senderId: string,
+  appId: string,
+  recipientId: string,
+): Promise<boolean> {
+  const out = await unrelated(stores, senderId, appId, [recipientId]);
+  return out.success && out.value.length === 0;
+}

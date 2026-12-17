@@ -99,6 +99,28 @@ for (const t of testCases) {
     });
 
     describe("notificationsList", () => {
+      test("only those in a date range", async () => {
+        const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000);
+        const ids = (options: object) =>
+          new Promise<string[]>((resolve, reject) => {
+            void notificationsList(ctx().serverConfig).call(
+              socket1,
+              options,
+              (res) =>
+                res.error
+                  ? reject(new Error(res.error.message))
+                  : resolve(res.data.map((n) => n.id)),
+            );
+          });
+        expect((await ids({ startTs: hoursAgo(1) })).sort()).toEqual(
+          [notifId1, notifIdOtherSender].sort(),
+        );
+        expect(await ids({ endTs: hoursAgo(1) })).toEqual([notifId2]);
+        expect(
+          await ids({ startTs: hoursAgo(20), endTs: hoursAgo(1) }),
+        ).toEqual([]);
+      });
+
       test(
         "returns notifications for the user",
         asyncTest((done) => {
@@ -450,73 +472,17 @@ for (const t of testCases) {
       );
     });
 
-    describe("notificationsCreate", () => {
-      const create = (payload: object) =>
-        new Promise<{ data?: { recipientId: string }; error?: unknown }>(
-          (resolve) => {
-            void notificationsCreate(ctx().serverConfig).call(
-              socket1,
-              payload,
-              resolve,
-            );
-          },
-        );
-      const spy = () =>
-        vi.spyOn(ctx().serverConfig.email, "sendBzrEmail").mockClear();
-      afterEach(() => {
-        vi.restoreAllMocks();
-      });
-
-      test("a stranger gets the notification, not the email", async () => {
-        const sent = spy();
-        const res = await create({
-          recipientId: userId2,
-          message: "Hi",
-          sendMessage: "always",
-        });
-        expect(res.data?.recipientId).toBe(userId2);
-        expect(sent).not.toHaveBeenCalled();
-      });
-
-      test("a stranger who hasn't used the app isn't emailed an invite", async () => {
-        const sent = spy();
-        await create({
-          recipientId: userId2,
-          message: "Join",
-          sendMessage: "invite-only",
-        });
-        expect(sent).not.toHaveBeenCalled();
-      });
-
-      test("a connected contact is emailed", async () => {
-        await ctx().db.insertOne(collectionNames.contacts, {
-          userId: userId1,
-          contactUserId: userId2,
-          connected: true,
-        });
-        const sent = spy();
-        await create({
-          recipientId: userId2,
-          message: "Hi",
-          sendMessage: "always",
-        });
-        expect(sent).toHaveBeenCalledTimes(1);
-        expect(sent.mock.calls[0]?.[0]).toBe("user2@bazaar.test");
-      });
-
-      test("a user of the app is emailed", async () => {
-        await ctx().db.insertOne(collectionNames.app_authorizations, {
-          appId,
-          userId: userId2,
-        });
-        const sent = spy();
-        await create({
-          recipientId: userId2,
-          message: "Hi",
-          sendMessage: "always",
-        });
-        expect(sent).toHaveBeenCalledTimes(1);
-      });
+    test("create emails no one: no such option", async () => {
+      const res = await new Promise<{ error?: { message: string } }>(
+        (resolve) => {
+          void notificationsCreate(ctx().serverConfig).call(
+            socket1,
+            { recipientId: userId1, message: "Hi", sendMessage: "always" },
+            resolve,
+          );
+        },
+      );
+      expect(res.error?.message).toContain('"sendMessage" is not allowed');
     });
   });
 }

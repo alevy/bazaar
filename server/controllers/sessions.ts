@@ -51,6 +51,14 @@ export const deleteSessions = createRestHandler(
       return;
     }
 
+    // Pushes to its device stop with it. First: a failure can be tried again
+    if (
+      sendResult(
+        res,
+        await stores.pushSubscriptions.deleteOf(userId, { sessionId }),
+      ) === null
+    )
+      return;
     if (sendResult(res, await stores.sessions.delete(session)) === null) return;
     await closeRevoked(config, {
       userId,

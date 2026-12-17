@@ -40,6 +40,7 @@ export enum OrderByType {
   DESC = "desc",
 }
 
+/** @deprecated Sharing no longer sends emails. */
 export enum SendNotification {
   INVITE_ONLY = "invite-only",
   ALWAYS = "always",
@@ -246,27 +247,65 @@ export type PermissionsQuery = {
 
 // ── Sharing / Notifications ──────────────────────────────────────────
 
+/** The notification for who you share with. Without one they aren't notified */
 export type SharingNotification = {
-  createNotification: boolean;
-  sendMessage: SendNotification;
+  /** At most 250 characters. Default "X shared something with you in app Y" */
   message?: string;
+  /** Path in your app a click opens, e.g. "/lists/42" */
+  path?: string;
+  /** Default `true`; `false` doesn't alert their devices */
+  push?: boolean;
+  /**
+   * @deprecated Pass a notification to notify, none not to. `false` creates
+   * none.
+   */
+  createNotification?: boolean;
+  /**
+   * @deprecated Has no effect: sharing no longer sends emails. To invite
+   * someone who doesn't use your app, share a link.
+   */
+  sendMessage?: SendNotification;
 };
 
-/** Not part of the public API. @hidden */
+/** A notification the logged-in user got in this app */
 export type Notification = {
   id: string;
+  recipientId: string;
   senderId: string;
+  appId: string;
   message: string;
   /** ISO 8601 */
   ts: string;
   hidden: boolean;
+  /** Path in the app a click opens */
+  path?: string;
 };
 
-/** Not part of the public API. @hidden */
 export type CreateNotification = {
   recipientId: string;
-  sendMessage?: SendNotification;
+  /** At most 250 characters */
   message: string;
+  /** Path on your app's origin a click opens, e.g. "/chats/42" */
+  path?: string;
+  /**
+   * Whether it alerts the recipient's devices. `false` for what can wait
+   * until they next open the app, e.g. a like. Default `true`
+   */
+  push?: boolean;
+};
+
+/** What a push carries to the app's service worker */
+export type PushPayload = {
+  /** The notification's ID */
+  id: string;
+  appId: string;
+  appName?: string;
+  senderId: string;
+  senderName?: string;
+  message: string;
+  path?: string;
+  /** ISO 8601 */
+  ts: string;
 };
 
 // ── Links ────────────────────────────────────────────────────────────

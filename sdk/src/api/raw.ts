@@ -744,7 +744,7 @@ export class API {
    */
   async permissionsCreate(
     permission: NewPermission,
-    notification: SharingNotification,
+    notification?: SharingNotification,
   ) {
     const payload = { permission, notification };
     Object.assign(payload, this.context);
@@ -970,7 +970,7 @@ export class API {
    * Creates a notification.
    */
   async notificationsCreate(notification: CreateNotification) {
-    return this.asyncEmit<{ data: Notification }>(
+    return this.asyncEmit<BazaarMessage>(
       this.version + ":notifications:create",
       notification,
     );
@@ -1040,6 +1040,37 @@ export class API {
         notificationId,
       },
     );
+  }
+
+  /** The server's VAPID public key, base64url */
+  async pushKey() {
+    return this.asyncEmit<{ data: string }>(this.version + ":push:key", {});
+  }
+
+  /** Sends this device's push subscription to Bazaar */
+  async pushSubscribe(subscription: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) {
+    return this.asyncEmit<BazaarMessage>(
+      this.version + ":push:subscribe",
+      subscription,
+    );
+  }
+
+  /** Whether the device with this endpoint gets the user's pushes */
+  async pushSubscribed(endpoint: string) {
+    return this.asyncEmit<{ data: boolean }>(
+      this.version + ":push:subscribed",
+      { endpoint },
+    );
+  }
+
+  /** Stops pushes to this device */
+  async pushUnsubscribe(endpoint: string) {
+    return this.asyncEmit<BazaarMessage>(this.version + ":push:unsubscribe", {
+      endpoint,
+    });
   }
 
   //

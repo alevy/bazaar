@@ -196,6 +196,31 @@ export interface NotificationRecord {
   message: string;
   ts: Date;
   hidden: boolean;
+  /** Path in the app a click opens */
+  path?: string;
+}
+
+/** notification_settings: whether a recipient takes an app's pushes. No row: yes */
+export interface NotificationSettingsRecord {
+  id: string;
+  userId: string;
+  appId: string;
+  push: boolean;
+}
+
+/** push_subscriptions: a user's device that gets an app's pushes */
+export interface PushSubscriptionRecord {
+  id: string;
+  userId: string;
+  appId: string;
+  /** The session that subscribed it; the device goes when that is ended */
+  sessionId?: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  /** The VAPID public key it was subscribed with */
+  serverKey: string;
+  createdAt: Date;
 }
 
 /** products: indexed on sellerId and [sellerId, appId] */

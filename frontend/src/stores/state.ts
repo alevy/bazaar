@@ -493,6 +493,21 @@ export const useStateStore = defineStore("state", () => {
     }
   }
 
+  /** Hide the notifications of `newest`'s app, up to it */
+  async function hideAppNotifications(
+    newest: Notification,
+  ): Promise<void | string> {
+    const { appId, ts } = newest;
+    try {
+      await http.put("/notifications", { appId, until: ts });
+      notifications.value = notifications.value.filter(
+        (notification) => notification.appId !== appId,
+      );
+    } catch (e) {
+      return getHttpErrorMessage(e);
+    }
+  }
+
   return {
     // state
     authenticated,
@@ -541,5 +556,6 @@ export const useStateStore = defineStore("state", () => {
     revokeAppAuthorization,
     revokeSession,
     hideNotification,
+    hideAppNotifications,
   };
 });

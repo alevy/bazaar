@@ -14,6 +14,9 @@ import {
   apiUriKeyName,
 } from "../constants/index.js";
 
+/** How long logging out waits for what runs before it */
+const logOutTimeoutMs = 2_000;
+
 /**
  * The class that deals with login and authentication
  */
@@ -91,6 +94,9 @@ export class Auth {
    * e.g. Authorization code is invalid
    */
   onLoginError: (message: string) => Promise<void>;
+
+  /** Runs on logout, before the page reloads; nothing to wait for: undefined */
+  onLogOut?: () => Promise<void> | undefined;
 
   constructor(
     options: AuthOptions,
@@ -450,7 +456,15 @@ export class Auth {
     if (localStorage.getItem(tokenKeyName) !== null) {
       localStorage.removeItem(tokenKeyName);
       localStorage.removeItem(apiUriKeyName);
-      location.reload();
+      const before = this.onLogOut?.();
+      if (before === undefined) {
+        location.reload();
+        return;
+      }
+      const timeout = new Promise((r) => setTimeout(r, logOutTimeoutMs));
+      void Promise.race([before.catch(() => {}), timeout]).then(() =>
+        location.reload(),
+      );
     }
   }
 }

@@ -240,6 +240,7 @@ export const model = (stores: {
       if (!sessionResult.success || sessionResult.value == null) return false;
       const session = sessionResult.value;
       return {
+        sessionId: session.id,
         user: { id: session.userId },
         client: { id: session.appId },
         accessToken,

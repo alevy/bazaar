@@ -17,20 +17,27 @@ describe("Notifications API", () => {
   });
 
   it("should create, hide and delete a notification", async () => {
-    const created = await clientA.bzr.notifications.create({
+    await clientA.bzr.notifications.create({
       recipientId: clientB.userId,
       message: "Hello from tests!",
+      path: "/chats/7",
+      push: false,
     });
-    expect(created.id).toBeDefined();
 
     const list = await clientB.bzr.notifications.list();
     expect(list).toEqual([
-      expect.objectContaining({
-        id: created.id,
+      {
+        id: expect.any(String),
+        recipientId: clientB.userId,
         senderId: clientA.userId,
+        appId: expect.any(String),
         message: "Hello from tests!",
-      }),
+        path: "/chats/7",
+        ts: expect.any(String),
+        hidden: false,
+      },
     ]);
+    const created = list[0]!;
 
     await clientB.bzr.notifications.hide(created.id);
     expect(await clientB.bzr.notifications.list()).toEqual([]);
@@ -42,5 +49,12 @@ describe("Notifications API", () => {
     expect(
       await clientB.bzr.notifications.list({ includeHidden: true }),
     ).toEqual([]);
+  });
+
+  it("push needs a browser that can get pushes", async () => {
+    expect(clientB.bzr.notifications.push.supported()).toBe(false);
+    await expect(clientB.bzr.notifications.push.enable()).rejects.toThrow(
+      "This browser can't get push notifications",
+    );
   });
 });
