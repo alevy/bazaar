@@ -23,10 +23,7 @@ export interface CspSources {
   frame?: string[];
 }
 
-/**
- * The dashboard's policy, plus what a deployment adds. No frame-ancestors:
- * LoginFlow runs in frames on purpose.
- */
+/** The dashboard's policy, plus what a deployment adds */
 export function dashboardCsp(extra: CspSources = {}): string {
   return [
     "default-src 'self'",

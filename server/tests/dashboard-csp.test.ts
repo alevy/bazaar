@@ -64,9 +64,21 @@ describe("dashboard CSP", () => {
         "base-uri 'self'",
         "report-uri /api/v1/csp-report",
       ]);
-      // LoginFlow runs in frames on purpose
-      expect(policy).not.toContain("frame-ancestors");
-      expect(res.headers["x-frame-options"]).toBeUndefined();
+    }
+  });
+
+  it("no other site may frame any page", async () => {
+    for (const path of [
+      "/",
+      "/index.html",
+      "/connect",
+      "/m/social",
+      "/m/org",
+    ]) {
+      const res = await request(app()).get(path).set("Accept", "text/html");
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("<div id=app>");
+      expect(res.headers["x-frame-options"]).toBe("DENY");
     }
   });
 

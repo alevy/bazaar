@@ -212,7 +212,11 @@ export const server = function (config: ServerConfig): http.Server {
   app.use(
     express.static(config.frontendDir, {
       setHeaders: (res, path) => {
-        if (path.endsWith(".html")) res.setHeader(cspHeader, csp);
+        if (!path.endsWith(".html")) return;
+        res.setHeader(cspHeader, csp);
+        // No other site may frame a page and trick the user into clicking Allow
+        // or Buy. Not frame-ancestors: browsers ignore it in a report-only CSP
+        res.setHeader("X-Frame-Options", "DENY");
       },
     }),
   );
