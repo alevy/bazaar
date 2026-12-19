@@ -1,3 +1,5 @@
+import type { ToolGrantRecord } from "./db-records.ts";
+
 // Augment Express Request to include user property set by auth middleware
 declare global {
   namespace Express {
@@ -5,6 +7,8 @@ declare global {
       user?: string;
       /** The tool grant whose token authenticated the request */
       tokenId?: string;
+      /** That grant, as read for this request */
+      toolGrant?: ToolGrantRecord;
     }
   }
 }

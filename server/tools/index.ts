@@ -2,14 +2,68 @@
  * Tool grants: what a user lets a tool (the CLI; later MCP clients) do with
  * their account, through OAuth 2.1 (authorization code + PKCE, rotating
  * refresh tokens). A tool token reaches only the REST routes that name one
- * of its scopes (`authenticate(config, { tool })`); every other route
- * refuses it. Only token hashes are stored.
+ * of its scopes (`authenticate(config, { tool })`), and only the apps the
+ * grant includes; every other route refuses it. With a data scope it swaps
+ * for a short app token (`POST /tools/apps/:appId/token`) that reaches only
+ * the socket events in `toolEvents` and the SDK REST file routes (download
+ * with `data:read`, upload and replace with `data:write`). Only token hashes
+ * are stored.
  */
 import { createHash, randomBytes } from "node:crypto";
 
-/** What a tool may be allowed, each a set of REST routes */
-export const toolScopes = ["apps:read", "apps:write"] as const;
+/** What a tool may be allowed: REST routes (apps), socket events and files (data) */
+export const toolScopes = [
+  "apps:read",
+  "apps:write",
+  "data:read",
+  "data:write",
+] as const;
 export type ToolScope = (typeof toolScopes)[number];
+export const dataScopes: ToolScope[] = ["data:read", "data:write"];
+
+/** The apps a grant reaches: absent, all of the user's, new ones too */
+export type AppSelection = { only: string[] } | { except: string[] };
+
+/** `apps` as the consent page sends it; `null` if malformed */
+export function parseAppSelection(
+  apps: unknown,
+): AppSelection | undefined | null {
+  if (apps == null) return undefined;
+  if (typeof apps !== "object" || Array.isArray(apps)) return null;
+  const keys = Object.keys(apps);
+  const key = keys[0];
+  if (keys.length !== 1 || (key !== "only" && key !== "except")) return null;
+  const ids = (apps as Record<string, unknown>)[key];
+  if (
+    !Array.isArray(ids) ||
+    ids.length > 1000 ||
+    !ids.every((id) => typeof id === "string" && id !== "")
+  ) {
+    return null;
+  }
+  const unique = [...new Set(ids as string[])];
+  return key === "only" ? { only: unique } : { except: unique };
+}
+
+/** Whether a grant with `apps` reaches app `appId` */
+export function reaches(
+  apps: AppSelection | undefined,
+  appId: string,
+): boolean {
+  if (apps == null) return true;
+  return "only" in apps
+    ? apps.only.includes(appId)
+    : !apps.except.includes(appId);
+}
+
+export const toolDataMessage =
+  "Tools reach the data of apps you own or administer";
+
+export const toolNewAppMessage =
+  "This tool is connected to chosen apps only, so it can't create apps. Change that under Account → Connected tools.";
+
+export const toolAppMessage = (appId: string) =>
+  `This tool isn't connected to app ${appId}. Add it under Account → Connected tools.`;
 
 /** A route any tool token may call: who the user is */
 export const identity = "identity";
@@ -70,6 +124,8 @@ export function parseScopes(scope: unknown): ToolScope[] | undefined {
 }
 
 export const CODE_TTL_MS = 60_000;
+/** An app token a tool swapped its token for: short, never refreshed */
+export const APP_TOKEN_TTL_MS = 10 * 60_000;
 export const ACCESS_TTL_MS = 60 * 60_000;
 /** Unused this long, a refresh token dies; each refresh starts it again */
 export const REFRESH_TTL_MS = 30 * 24 * 60 * 60_000;

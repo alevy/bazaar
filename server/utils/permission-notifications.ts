@@ -18,6 +18,15 @@ export interface NotifyPermissionGrantedParams {
 }
 
 /**
+ * Whether sharing with `notification` notifies. Deprecated fields:
+ * `sendMessage` alone never created a notification, only an email, which it no
+ * longer sends.
+ */
+export const notifies = (notification?: SharingNotification): boolean =>
+  notification != null &&
+  (notification.createNotification ?? notification.sendMessage == null);
+
+/**
  * Notify the grantee's members of a granted permission.
  *
  * Resolves display names, builds a default message if none provided, and
@@ -29,10 +38,8 @@ export async function notifyPermissionGranted(
 ): Promise<void> {
   const { stores, config, ownerId, appId, callerId, grantee, notification } =
     params;
-  const { path, push, sendMessage } = notification;
-  // Deprecated fields: `sendMessage` alone never created a notification, only
-  // an email, which it no longer sends
-  if (!(notification.createNotification ?? sendMessage == null)) return;
+  const { path, push } = notification;
+  if (!notifies(notification)) return;
 
   let message = notification.message;
   if (message == null || message === "") {

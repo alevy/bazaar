@@ -17,6 +17,8 @@ export type FileUrlClaims = {
   app: string;
   owner: string;
   file: string;
+  /** Made for a tool: the URL holds while this grant does (tools/grant-check.ts) */
+  grant?: string;
 };
 
 /**
@@ -48,15 +50,19 @@ export function signFileToken(
 
 /** The claims of a verified JWT, or null when it isn't a file URL's token */
 export function fileClaims(payload: jwt.JwtPayload): FileUrlClaims | null {
-  const { aud, user, app, owner, file } = payload as Record<string, unknown>;
+  const { aud, user, app, owner, file, grant } = payload as Record<
+    string,
+    unknown
+  >;
   if (
     aud !== AUDIENCE ||
     typeof user !== "string" ||
     typeof app !== "string" ||
     typeof owner !== "string" ||
-    typeof file !== "string"
+    typeof file !== "string" ||
+    (grant !== undefined && typeof grant !== "string")
   ) {
     return null;
   }
-  return { user, app, owner, file };
+  return { user, app, owner, file, ...(grant !== undefined && { grant }) };
 }

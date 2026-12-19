@@ -103,16 +103,79 @@ import type {
   ApiCallback,
 } from "../types/index.ts";
 import { categorizeSocketEvent } from "../audit/categories.ts";
+import {
+  toolEventMessage,
+  toolEvents,
+  toolReadOnlyMessage,
+} from "../tools/events.ts";
+import { toolTokenRefusal } from "../tools/grant-check.ts";
 import { resolveAuditRetention } from "../audit/retention.ts";
 import { apiLogger } from "../logger.ts";
 import { socketEventsTotal } from "../metrics.ts";
 import { apiCallOwner } from "../utils/api-usage.ts";
+
+/** How long a socket's grant check holds for its next events */
+const GRANT_CHECK_MS = 5_000;
 
 export const ioEvents = function (config: ServerConfig) {
   return (socket: BazaarSocket) => {
     void socket.join(socket.userId);
 
     const events = new Set<string>();
+
+    // A tool's app token: only its events (tools/events.ts), writes only
+    // with data:write, and only while its grant holds. Ending a grant closes
+    // its sockets; this catches what that misses. Asked at most every
+    // GRANT_CHECK_MS, the first event always: the grant may be kept elsewhere
+    if (socket.toolGrantId != null) {
+      const grantId = socket.toolGrantId;
+      let checkedAt = 0;
+      socket.use((packet: unknown[], next: (err?: Error) => void) => {
+        const event = packet[0];
+        const callback = packet[2] as ApiCallback;
+        if (typeof event !== "string") return;
+        const refuse = (message: string) => {
+          if (typeof callback === "function") {
+            callback({ error: { type: ErrorTypes.NoPermission, message } });
+          }
+        };
+        const kind = Object.hasOwn(toolEvents, event)
+          ? toolEvents[event]
+          : undefined;
+        if (kind == null) return refuse(toolEventMessage(event));
+        if (kind === "write" && socket.readOnly === true) {
+          return refuse(toolReadOnlyMessage(event));
+        }
+        if (Date.now() - checkedAt < GRANT_CHECK_MS) return next();
+        const now = Date.now();
+        const failed = (err: unknown) => {
+          apiLogger.error({ err, event }, "Couldn't check a tool's grant");
+          if (typeof callback === "function") {
+            callback({
+              error: {
+                type: ErrorTypes.Unspecified,
+                message: "Internal error",
+              },
+            });
+          }
+        };
+        void toolTokenRefusal(
+          config.stores,
+          grantId,
+          socket.userId,
+          socket.appId,
+        ).then((refusal) => {
+          // Not about the grant: the socket stays, the tool may try again
+          if (!refusal.success) return failed(refusal.error);
+          if (refusal.value == null) {
+            checkedAt = now;
+            return next();
+          }
+          refuse(refusal.value);
+          socket.conn.close();
+        }, failed);
+      });
+    }
 
     // Enforce request limits and collect stats
     socket.use((packet: unknown[], next: (err?: Error) => void) => {
@@ -202,6 +265,10 @@ export const ioEvents = function (config: ServerConfig) {
                   docId: payload?.docId as string | undefined,
                   success,
                   errorType: response.error?.type?.toString(),
+                  // Done by a tool (tools/index.ts), not the user's app
+                  ...(bzSocket.toolGrantId != null && {
+                    metadata: { toolGrantId: bzSocket.toolGrantId },
+                  }),
                 },
                 planInfo.userRetentionDays,
               );

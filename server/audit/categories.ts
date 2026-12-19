@@ -89,7 +89,7 @@ export function categorizeRestEvent(
   }
 
   // Data mutation endpoints
-  if (upper === "POST" || upper === "PUT" || upper === "DELETE") {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(upper)) {
     // Apps, databases, sessions, contacts, etc.
     return "mutation";
   }

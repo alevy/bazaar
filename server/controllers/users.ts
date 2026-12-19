@@ -16,6 +16,7 @@ import {
 import { isProfileComplete } from "../utils/profile.ts";
 import { ownUser, publicUser, userFor } from "../utils/shown.ts";
 import { appStoragePool } from "../db/lifecycle/quota.ts";
+import { endAppTokens } from "../tools/app-tokens.ts";
 
 const updateMyselfSchema = Joi.object({
   name: Joi.string().required(),
@@ -205,7 +206,7 @@ export const updateMyself = createRestHandler(
  */
 export const logoutEverywhere = createRestHandler(
   {},
-  async ({ userId, stores, res }) => {
+  async ({ userId, stores, config, res }) => {
     const user = sendResultOr404(
       res,
       await stores.users.account(userId),
@@ -220,6 +221,7 @@ export const logoutEverywhere = createRestHandler(
     if (sendResult(res, await stores.toolGrants.deleteOf(userId)) === null) {
       return;
     }
+    if (sendResult(res, await endAppTokens(config, userId)) === null) return;
     res.status(204).end();
   },
 );

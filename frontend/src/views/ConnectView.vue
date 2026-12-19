@@ -2,13 +2,18 @@
 import HandleText from "@/components/HandleText.vue";
 import LoadingIndicator from "@/components/LoadingIndicator.vue";
 import LogoIconSVG from "@/components/LogoIconSVG.vue";
+import ToolAppChoice from "@/components/ToolAppChoice.vue";
 import AvatarInitials from "@/components/AvatarInitials.vue";
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 import { getHttpErrorMessage, http } from "@/http";
 import { useStateStore } from "@/stores/state";
 import { logoutUtil } from "@/utils";
-import { toolScopeText } from "@/utils/tool-scopes";
+import {
+  mayCreateApps,
+  toolScopeText,
+  type AppSelection,
+} from "@/utils/tool-scopes";
 
 /**
  * Consent for a tool (the CLI) asking for a grant: OAuth 2.1 authorization
@@ -47,6 +52,28 @@ const redirectHost = computed(() => {
 const scopes = computed(() =>
   (query.scope ?? "").split(" ").filter((s) => s !== ""),
 );
+/**
+ * The user's apps, to choose which the tool reaches. Until they're here the
+ * user can't have chosen, so there's no Allow.
+ */
+const apps = ref<{ id: string; name: string }[] | null>(null);
+const appsFailed = ref(false);
+const selection = ref<AppSelection | undefined>();
+
+/** What it can't, given what it asks and the apps chosen */
+const cannot = computed(() => {
+  const data = scopes.value.includes("data:write")
+    ? ""
+    : scopes.value.includes("data:read")
+      ? "change your apps' data, "
+      : "see or change your apps' data, ";
+  const create =
+    scopes.value.includes("apps:write") && !mayCreateApps(selection.value)
+      ? "create apps, "
+      : "";
+  const text = `${data}${create}change your account, send mail or notifications as you, sell as you, or set app fees.`;
+  return text[0]!.toUpperCase() + text.slice(1);
+});
 
 void (async () => {
   try {
@@ -59,12 +86,22 @@ void (async () => {
     error.value = getHttpErrorMessage(e);
   }
 })();
+async function loadApps() {
+  appsFailed.value = false;
+  try {
+    apps.value = (await http.get("/apps")).data;
+  } catch {
+    appsFailed.value = true;
+  }
+}
+void loadApps();
 
 async function answer(allow: boolean) {
   busy.value = true;
   try {
     const res = await http.post("/tools/authorize", {
       ...query,
+      ...(selection.value != null && { apps: selection.value }),
       ...(allow ? {} : { deny: true }),
     });
     // The server built it from the client's allowed redirect URI
@@ -127,14 +164,33 @@ async function answer(allow: boolean) {
                 aria-hidden="true"
                 class="mt-0.5 size-3.5 shrink-0 rounded-[4px] bg-secondary"
               ></span>
-              <span>{{ toolScopeText(s) }}</span>
+              <span>{{ toolScopeText(s, selection) }}</span>
             </li>
           </ul>
           <div class="pt-1 text-strong">It can't</div>
-          <p class="text-muted">
-            See or change your apps' data, change your account, or set app fees.
-          </p>
+          <p class="text-muted">{{ cannot }}</p>
         </div>
+        <p v-if="appsFailed" class="text-sm">
+          Couldn't load your apps, to choose which it reaches.
+          <button
+            class="cursor-pointer underline"
+            type="button"
+            @click="loadApps"
+          >
+            Try again
+          </button>
+        </p>
+        <LoadingIndicator v-else-if="!apps" />
+        <div v-else-if="apps.length === 0" class="text-sm">
+          <div class="mb-1.5 text-strong">Which apps</div>
+          All your apps, new ones too. You have none yet.
+        </div>
+        <ToolAppChoice
+          v-else
+          v-model="selection"
+          :apps="apps"
+          name="connect-apps"
+        />
         <div class="flex gap-2">
           <button
             class="btn flex-1"
@@ -147,7 +203,7 @@ async function answer(allow: boolean) {
           <button
             class="btn btn-primary flex-1"
             type="button"
-            :disabled="busy"
+            :disabled="busy || !apps"
             @click="answer(true)"
           >
             Allow

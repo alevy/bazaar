@@ -12,6 +12,7 @@ import type { Result } from "../types/result.ts";
 import { ok } from "../types/result.ts";
 import { appAdmins, ensureAppTeam } from "../utils/app-team.ts";
 import { limits } from "../limits/hooks.ts";
+import { reaches, toolNewAppMessage } from "../tools/index.ts";
 
 /**
  * The dashboard navigates to these, so `javascript:` would run in its origin.
@@ -64,7 +65,7 @@ function feeTooHigh(
  */
 export const listApps = createRestHandler(
   {},
-  async ({ userId, stores, res }) => {
+  async ({ userId, stores, req, res }) => {
     const orgs = sendResult(res, await stores.orgs.adminOf(userId));
     if (orgs === null) return;
     const apps = sendResult(
@@ -79,7 +80,9 @@ export const listApps = createRestHandler(
       }),
     );
     if (apps === null) return;
-    res.send(apps);
+    // A tool sees only the apps its grant reaches
+    const grant = req.toolGrant;
+    res.send(grant ? apps.filter((a) => reaches(grant.apps, a.id)) : apps);
   },
 );
 
@@ -90,6 +93,11 @@ export const listApps = createRestHandler(
 export const createApp = createRestHandler(
   { schema: createAppSchema },
   async ({ value, userId, stores, req, res }) => {
+    const only = req.toolGrant?.apps;
+    if (only != null && "only" in only) {
+      res.status(403).send({ message: toolNewAppMessage });
+      return;
+    }
     if (value.orgId != null) {
       const org = sendResultOr404(
         res,

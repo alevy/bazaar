@@ -246,6 +246,11 @@ export const model = (stores: {
         accessToken,
         accessTokenExpiresAt: new Date(session.accessTokenExpiresAt!),
         scope: session.scope!,
+        // A tool's (controllers/tools.ts toolAppToken): checked on each use
+        ...(session.toolGrantId != null && {
+          toolGrantId: session.toolGrantId,
+          readOnly: session.readOnly === true,
+        }),
       };
     },
 

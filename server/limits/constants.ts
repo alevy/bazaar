@@ -19,6 +19,8 @@ export const rateLimitNames = {
   replace: "sdk:files:replace",
   download: "sdk:files:download",
   downloadBytes: "sdk:files:download:bytes",
+  /** App tokens a tool swapped its token for */
+  toolSwap: "tools:apps:token",
 };
 
 /** Per user and app */
@@ -42,6 +44,9 @@ export const rateLimits: Record<string, RateLimit[]> = {
   ],
   [rateLimitNames.downloadBytes]: [
     { max: 5 * 1024 ** 3, windowMs: hourMs, label: "5 GB per hour" },
+  ],
+  [rateLimitNames.toolSwap]: [
+    { max: 60, windowMs: minuteMs, label: "60 per minute" },
   ],
 };
 

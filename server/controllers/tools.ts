@@ -10,21 +10,29 @@ import type {
   NextFunction,
 } from "../types/index.ts";
 import type { ToolGrantRecord } from "../types/db-records.ts";
-import { createRestHandler, sendResult } from "./handler-factory.ts";
+import { createRestHandler, refuse, sendResult } from "./handler-factory.ts";
+import { randomBytes } from "node:crypto";
 import {
   ACCESS_TTL_MS,
+  APP_TOKEN_TTL_MS,
   CODE_TTL_MS,
   GRANT_TTL_MS,
   REFRESH_TTL_MS,
   hashSecret,
   newSecret,
+  parseAppSelection,
   parseScopes,
+  toolDataMessage,
   pkcePattern,
   s256,
   toolClient,
   toolClients,
   toolScopes,
 } from "../tools/index.ts";
+import { inUse, managesAppId } from "../tools/grant-check.ts";
+import { endAppTokens } from "../tools/app-tokens.ts";
+import { rateLimitNames } from "../limits/constants.ts";
+import { httpLogger } from "../logger.ts";
 
 /** This server's URL: what tool tokens are for (RFC 8707 `resource`) */
 export function serverUrl(config: ServerConfig, req: Request): string {
@@ -108,6 +116,14 @@ export const authorizeTool = createRestHandler(
       back({ error: "invalid_target", error_description: `Not ${url}` });
       return;
     }
+    const apps = parseAppSelection(body.apps);
+    if (apps === null) {
+      back({
+        error: "invalid_request",
+        error_description: "apps: { only: [ids] } or { except: [ids] }",
+      });
+      return;
+    }
 
     // Codes nobody exchanged, and grants run out, go now
     const mine = await stores.toolGrants.of(userId);
@@ -127,6 +143,7 @@ export const authorizeTool = createRestHandler(
       userId,
       clientId: found.client.id,
       scopes,
+      ...(apps != null && { apps }),
       resource: url,
       codeHash: hashSecret(code),
       codeChallenge: challenge,
@@ -184,6 +201,20 @@ async function issueTokens(
     refresh_token: refresh,
     scope: grant.scopes.join(" "),
   });
+}
+
+/** End a deleted grant's app tokens, where the answer can't tell of a failure */
+async function endQuietly(
+  config: ServerConfig,
+  grant: ToolGrantRecord,
+): Promise<void> {
+  const ended = await endAppTokens(config, grant.userId, { grantId: grant.id });
+  if (!ended.success) {
+    httpLogger.error(
+      { err: ended.error, grantId: grant.id },
+      "Couldn't end a tool grant's app tokens",
+    );
+  }
 }
 
 const expired = (d: Date | string | undefined) =>
@@ -263,6 +294,7 @@ export const toolToken =
         );
         if (old.success && old.value != null) {
           await stores.toolGrants.delete(old.value);
+          await endQuietly(config, old.value);
           oauthError(res, "invalid_grant", "Refresh token reused; revoked");
           return;
         }
@@ -302,6 +334,7 @@ export const revokeToolToken =
         const found = await config.stores.toolGrants.byHash(field, hash);
         if (found.success && found.value != null) {
           await config.stores.toolGrants.delete(found.value);
+          await endQuietly(config, found.value);
           break;
         }
       }
@@ -316,42 +349,136 @@ export const listToolGrants = createRestHandler(
     const mine = sendResult(res, await stores.toolGrants.of(userId));
     if (mine === null) return;
     res.json(
-      mine
-        .filter(
-          (g) =>
-            (g.refreshTokenHash ?? "") !== "" &&
-            !expired(g.expiresAt) &&
-            !expired(g.refreshTokenExpiresAt),
-        )
-        .map((g) => ({
-          id: g.id,
-          clientId: g.clientId,
-          clientName: toolClients[g.clientId]?.name ?? g.clientId,
-          scopes: g.scopes,
-          createdAt: g.createdAt,
-          expiresAt: g.expiresAt,
-          lastUsedAt: g.lastUsedAt,
-          lastUsedIp: g.lastUsedIp,
-        })),
+      mine.filter(inUse).map((g) => ({
+        id: g.id,
+        clientId: g.clientId,
+        clientName: toolClients[g.clientId]?.name ?? g.clientId,
+        scopes: g.scopes,
+        apps: g.apps ?? { except: [] },
+        createdAt: g.createdAt,
+        expiresAt: g.expiresAt,
+        lastUsedAt: g.lastUsedAt,
+        lastUsedIp: g.lastUsedIp,
+      })),
     );
+  },
+);
+
+/** The user's grant, or 404 */
+async function myGrant(
+  config: ServerConfig,
+  userId: string,
+  res: Response,
+  grantId: string,
+): Promise<ToolGrantRecord | null> {
+  const found = await config.stores.toolGrants.getById(grantId);
+  if (!found.success) {
+    res.status(500).json({ message: found.error.message });
+    return null;
+  }
+  if (found.value == null || found.value.userId !== userId) {
+    res.status(404).json({ message: "Grant does not exist" });
+    return null;
+  }
+  return found.value;
+}
+
+/** Which apps the grant reaches: `{ apps: { only } | { except } }` */
+export const updateToolGrant = createRestHandler(
+  {},
+  async ({ userId, config, req, res }) => {
+    const grant = await myGrant(config, userId, res, req.params.grantId!);
+    if (grant === null) return;
+    const apps = parseAppSelection((req.body as { apps?: unknown })?.apps);
+    if (apps == null) {
+      res
+        .status(400)
+        .json({ message: "apps: { only: [ids] } or { except: [ids] }" });
+      return;
+    }
+    const updated = await config.stores.toolGrants.update({
+      id: grant.id,
+      userId,
+      apps,
+    });
+    if (sendResult(res, updated) === null) return;
+    const ended = await endAppTokens(config, userId, {
+      grantId: grant.id,
+      apps,
+    });
+    if (sendResult(res, ended) === null) return;
+    res.json({ id: grant.id, apps });
+  },
+);
+
+/**
+ * A tool's token (a data scope) for an app token: as the user, in an app
+ * they manage, for minutes, never refreshed. Each use checks the grant
+ * (tools/grant-check.ts); `data:read` alone reads only (tools/events.ts).
+ */
+export const toolAppToken = createRestHandler(
+  {},
+  async ({ userId, stores, config, req, res }) => {
+    const grant = req.toolGrant!;
+    const appId = req.params.appId!;
+    const refusal = config.watchdog.inc(rateLimitNames.toolSwap, userId, appId);
+    if (refusal) {
+      refuse(res, refusal);
+      return;
+    }
+    const manages = sendResult(res, await managesAppId(stores, appId, userId));
+    if (manages === null) return;
+    if (!manages) {
+      res.status(403).json({ message: toolDataMessage });
+      return;
+    }
+    const now = Date.now();
+    // Nothing else deletes them: they're never refreshed
+    const swept = await stores.sessions.deleteOf(userId, {
+      toolGrantId: grant.id,
+      accessTokenExpiresAt: { $lt: new Date(now).toISOString() },
+    });
+    if (sendResult(res, swept) === null) return;
+    const write = grant.scopes.includes("data:write");
+    const accessToken = randomBytes(20).toString("hex");
+    const expiresAt = Math.min(
+      now + APP_TOKEN_TTL_MS,
+      new Date(grant.expiresAt).getTime(),
+    );
+    const inserted = await stores.sessions.insert({
+      userId,
+      appId,
+      accessToken,
+      accessTokenExpiresAt: new Date(expiresAt),
+      scope: [write ? "data:write" : "data:read"],
+      userIp: req.ip,
+      created: new Date(now),
+      toolGrantId: grant.id,
+      readOnly: !write,
+    });
+    if (sendResult(res, inserted) === null) return;
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      access_token: accessToken,
+      token_type: "Bearer",
+      expires_in: Math.floor((expiresAt - now) / 1000),
+      scope: write ? "data:write" : "data:read",
+      // The API the app token is for, as in /oauth2/token
+      ...(config.publicUrl?.() != null && { api_uri: config.publicUrl() }),
+    });
   },
 );
 
 export const deleteToolGrant = createRestHandler(
   {},
-  async ({ userId, stores, req, res }) => {
-    const found = await stores.toolGrants.getById(req.params.grantId!);
-    if (!found.success) {
-      res.status(500).json({ message: found.error.message });
+  async ({ userId, stores, config, req, res }) => {
+    const grant = await myGrant(config, userId, res, req.params.grantId!);
+    if (grant === null) return;
+    if (sendResult(res, await stores.toolGrants.delete(grant)) === null) {
       return;
     }
-    if (found.value == null || found.value.userId !== userId) {
-      res.status(404).json({ message: "Grant does not exist" });
-      return;
-    }
-    if (sendResult(res, await stores.toolGrants.delete(found.value)) === null) {
-      return;
-    }
+    const ended = await endAppTokens(config, userId, { grantId: grant.id });
+    if (sendResult(res, ended) === null) return;
     res.status(204).end();
   },
 );

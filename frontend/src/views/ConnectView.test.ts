@@ -45,13 +45,25 @@ describe("ConnectView", () => {
     vi.clearAllMocks();
   });
 
-  async function open() {
+  const APPS = [
+    { id: "a1", name: "Recipes" },
+    { id: "a2", name: "Lists" },
+  ];
+
+  async function open(
+    query = QUERY,
+    apps: () => Promise<{ data: unknown }> = async () => ({ data: APPS }),
+  ) {
     const location = { href: "" };
     Object.defineProperty(window, "location", {
       value: location,
       configurable: true,
     });
-    httpGet.mockResolvedValue({ data: { id: "bzr-cli", name: "Bazaar CLI" } });
+    httpGet.mockImplementation(async (url: string) =>
+      url === "/apps"
+        ? apps()
+        : { data: { id: "bzr-cli", name: "Bazaar CLI" } },
+    );
     httpPost.mockResolvedValue({
       data: { redirectURL: "http://127.0.0.1:5000/callback?code=x&state=s" },
     });
@@ -60,7 +72,7 @@ describe("ConnectView", () => {
       history: createMemoryHistory(),
       routes: [{ path: "/connect", component: ConnectView }],
     });
-    await router.push(`/connect?${QUERY}`);
+    await router.push(`/connect?${query}`);
     host = document.createElement("div");
     document.body.append(host);
     app = createApp(RouterView);
@@ -103,6 +115,94 @@ describe("ConnectView", () => {
       code_challenge_method: "S256",
     });
     expect(location.href).toBe("http://127.0.0.1:5000/callback?code=x&state=s");
+  });
+
+  const radio = (text: string) =>
+    [...host.querySelectorAll("label")]
+      .find((l) => l.textContent?.trim() === text)!
+      .querySelector("input")!;
+
+  it("sends only the apps chosen", async () => {
+    await open();
+    expect(radio("All your apps, new ones too").checked).toBe(true);
+    radio("Only these").click();
+    await flush();
+    radio("Lists").click();
+    await flush();
+    button("Allow").click();
+    await flush();
+    expect(httpPost.mock.calls[0]![1]).toMatchObject({
+      apps: { only: ["a2"] },
+    });
+  });
+
+  it("sends all apps except those chosen", async () => {
+    await open();
+    radio("All except these, new ones too").click();
+    await flush();
+    radio("Recipes").click();
+    await flush();
+    button("Allow").click();
+    await flush();
+    expect(httpPost.mock.calls[0]![1]).toMatchObject({
+      apps: { except: ["a1"] },
+    });
+  });
+
+  it("doesn't promise creating apps to a tool given only some", async () => {
+    await open();
+    expect(host.textContent).not.toContain("Create apps, change your account");
+    radio("Only these").click();
+    await flush();
+    expect(host.textContent).toContain("Change and delete your apps");
+    expect(host.textContent).not.toContain("Create, change and delete");
+    expect(host.textContent).toContain("create apps, change your account");
+    radio("All except these, new ones too").click();
+    await flush();
+    expect(host.textContent).toContain("Create, change and delete your apps");
+  });
+
+  it("no Allow until the apps loaded; a failed load can be tried again", async () => {
+    let load!: (r: { data: unknown }) => void;
+    await open(QUERY, () => new Promise((r) => (load = r)));
+    expect(button("Allow").disabled).toBe(true);
+    expect(button("Cancel").disabled).toBe(false);
+    load({ data: APPS });
+    await flush();
+    expect(button("Allow").disabled).toBe(false);
+
+    app.unmount();
+    host.remove();
+    let fails = true;
+    await open(QUERY, async () => {
+      if (fails) throw new Error("down");
+      return { data: APPS };
+    });
+    expect(button("Allow").disabled).toBe(true);
+    expect(host.textContent).toContain("Couldn't load your apps");
+    button("Allow").click();
+    await flush();
+    expect(httpPost).not.toHaveBeenCalled();
+    fails = false;
+    button("Try again").click();
+    await flush();
+    expect(button("Allow").disabled).toBe(false);
+    expect(radio("All your apps, new ones too").checked).toBe(true);
+  });
+
+  it("tells a user with no apps that it reaches the ones to come", async () => {
+    await open(QUERY, async () => ({ data: [] }));
+    expect(host.textContent).toContain("All your apps, new ones too");
+    expect(button("Allow").disabled).toBe(false);
+  });
+
+  it("says what a data scope adds, and what it still can't", async () => {
+    await open(
+      QUERY.replace("apps%3Aread+apps%3Awrite", "apps%3Aread+data%3Aread"),
+    );
+    const text = host.textContent ?? "";
+    expect(text).toContain("Read your apps' data, sharing and groups");
+    expect(text).toContain("Change your apps' data, change your account");
   });
 
   it("Cancel denies", async () => {

@@ -17,7 +17,11 @@ import type {
 import type { FilterObject } from "@bzr/bazaar-types";
 import { GranteeType } from "@bzr/bazaar-types";
 import { createHandler } from "./handler-factory.ts";
-import { notifyPermissionGranted } from "../utils/permission-notifications.ts";
+import {
+  notifies,
+  notifyPermissionGranted,
+} from "../utils/permission-notifications.ts";
+import { toolNotifyMessage } from "../tools/events.ts";
 import type { TeamRecord } from "../types/db-records.ts";
 
 // ---------------------------------------------------------------------------
@@ -122,6 +126,12 @@ export const permissionsCreate = createHandler<PermissionsCreatePayload>(
   async ({ value, socket, appStores, stores, config, callback }) => {
     let { permission, ownerId } = value;
     const { notification } = value;
+    if (socket.toolGrantId != null && notifies(notification)) {
+      callback({
+        error: { type: ErrorTypes.NoPermission, message: toolNotifyMessage },
+      });
+      return;
+    }
 
     // Build permission doc
     const p: Record<string, unknown> = {

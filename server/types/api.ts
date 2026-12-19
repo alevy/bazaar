@@ -8,6 +8,9 @@ export interface BazaarSocket extends Socket {
   /** The session of its access token */
   sessionId?: string;
   accessTokenExpiresAt: Date;
+  /** An app token a tool swapped for: its grant, and whether it only reads */
+  toolGrantId?: string;
+  readOnly?: boolean;
   changefeeds: Record<string, SubscriptionCursor>;
   acquiredDBs: Set<string>;
 }

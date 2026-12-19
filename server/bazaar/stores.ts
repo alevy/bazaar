@@ -428,7 +428,15 @@ const defs = {
         if (!session.success || session.value == null) return session;
         const { id, userId, appId, scope, accessTokenExpiresAt } =
           session.value;
-        return ok({ id, userId, appId, scope, accessTokenExpiresAt });
+        const { toolGrantId, readOnly } = session.value;
+        return ok({
+          id,
+          userId,
+          appId,
+          scope,
+          accessTokenExpiresAt,
+          ...(toolGrantId != null && { toolGrantId, readOnly }),
+        });
       },
       { cacheMs: 60_000, missMs: 15_000 },
     ),

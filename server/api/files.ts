@@ -133,7 +133,13 @@ export const filesGetUrl = createHandler<FilesGetUrlPayload>(
 
     const ownerId = value.ownerId ?? socket.userId;
     const token = signFileToken(
-      { user: socket.userId, app: socket.appId, owner: ownerId, file: fileId },
+      {
+        user: socket.userId,
+        app: socket.appId,
+        owner: ownerId,
+        file: fileId,
+        ...(socket.toolGrantId != null && { grant: socket.toolGrantId }),
+      },
       expiresIn,
       config.jwtPrivateKey,
     );
