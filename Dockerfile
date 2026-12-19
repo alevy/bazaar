@@ -16,6 +16,7 @@ COPY server/package.json server/
 COPY frontend/package.json frontend/
 COPY brand/package.json brand/
 COPY mock/package.json mock/
+COPY mcp/package.json mcp/
 
 RUN pnpm install --frozen-lockfile
 
@@ -25,6 +26,7 @@ COPY sdk/ sdk/
 COPY server/ server/
 COPY frontend/ frontend/
 COPY brand/ brand/
+COPY mcp/ mcp/
 COPY tsconfig.base.json ./
 COPY turbo.json ./
 
@@ -52,6 +54,7 @@ COPY server/package.json server/
 COPY frontend/package.json frontend/
 COPY brand/package.json brand/
 COPY mock/package.json mock/
+COPY mcp/package.json mcp/
 COPY tsconfig.base.json ./
 
 # Install production dependencies only
@@ -66,6 +69,9 @@ COPY server/ server/
 
 # Copy SDK source (server imports from it)
 COPY sdk/ sdk/
+
+# Copy the MCP tools' source (server serves them at /mcp)
+COPY mcp/src mcp/src
 
 # Copy the built dashboard
 COPY --from=build /app/frontend/dist frontend/dist
