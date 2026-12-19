@@ -1,5 +1,5 @@
 /**
- * Tool grants: what a user lets a tool (the CLI; later MCP clients) do with
+ * Tool grants: what a user lets a tool (the CLI, MCP clients) do with
  * their account, through OAuth 2.1 (authorization code + PKCE, rotating
  * refresh tokens). A tool token reaches only the REST routes that name one
  * of its scopes (`authenticate(config, { tool })`), and only the apps the
@@ -9,12 +9,13 @@
  * with `data:read`, upload and replace with `data:write`). Only token hashes
  * are stored.
  */
+import { createHash, randomBytes } from "node:crypto";
 import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+  clientFromMetadata,
+  loopback,
+  metadataUrl,
+  redirectsTo,
+} from "./cimd.ts";
 
 /** What a tool may be allowed: REST routes (apps), socket events and files (data) */
 export const toolScopes = [
@@ -78,160 +79,59 @@ export interface ToolClient {
   name: string;
   /** Whether the client may receive codes at `uri` */
   redirects: (uri: URL) => boolean;
-  /** Registered by the client itself (RFC 7591): its name is its own word */
-  registered?: boolean;
+  /**
+   * A client that describes itself (CIMD, cimd.ts): the host its client ID,
+   * and so its metadata document, is on. Its name is that host's word.
+   */
+  host?: string;
 }
 
-/** RFC 8252 loopback redirect: any port, any path, plain http */
-function loopback(uri: URL): boolean {
-  return (
-    uri.protocol === "http:" &&
-    ["127.0.0.1", "localhost", "[::1]"].includes(uri.hostname) &&
-    uri.username === "" &&
-    uri.password === "" &&
-    uri.hash === ""
-  );
-}
-
-/** The tools that may ask for a grant */
+/** The tools built in */
 export const toolClients: Record<string, ToolClient> = {
   "bzr-cli": { id: "bzr-cli", name: "Bazaar CLI", redirects: loopback },
 };
 
-/**
- * Clients that register themselves (RFC 7591), e.g. MCP clients such as
- * Claude: nothing is stored, the client ID carries the name and redirect URIs
- * and a MAC by this server (`key`, clientKey) over them.
- */
-const registeredPrefix = "reg_";
-const MAX_NAME = 80;
-const MAX_REDIRECTS = 5;
-const MAX_REDIRECT_LENGTH = 512;
-
-/** The key client IDs of registered clients are signed with */
-export function clientKey(jwtPrivateKey: string): Buffer {
-  return createHmac("sha256", jwtPrivateKey)
-    .update("bazaar tool clients v1")
-    .digest();
-}
-
-const mac = (key: Buffer, payload: string) =>
-  createHmac("sha256", key).update(payload).digest("base64url");
-
-/** Where a registered client may receive codes: https, or loopback http (RFC 8252) */
-function registrableRedirect(uri: string): URL | undefined {
-  if (uri.length > MAX_REDIRECT_LENGTH) return undefined;
-  let url: URL;
-  try {
-    url = new URL(uri);
-  } catch {
-    return undefined;
-  }
-  if (url.hash !== "" || url.username !== "" || url.password !== "") {
-    return undefined;
-  }
-  return url.protocol === "https:" || loopback(url) ? url : undefined;
-}
-
-/** RFC 7591 metadata to a client ID, or why not (`invalid_redirect_uri`, `invalid_client_metadata`) */
-export function registerClient(
-  metadata: Record<string, unknown>,
-  key: Buffer,
-):
-  | { clientId: string; name: string; redirectUris: string[] }
-  | { error: string; description: string } {
-  const name =
-    typeof metadata.client_name === "string" ? metadata.client_name.trim() : "";
-  if (name === "" || name.length > MAX_NAME) {
-    return {
-      error: "invalid_client_metadata",
-      description: `client_name: 1 to ${MAX_NAME} characters`,
-    };
-  }
-  const uris = metadata.redirect_uris;
-  if (
-    !Array.isArray(uris) ||
-    uris.length === 0 ||
-    uris.length > MAX_REDIRECTS ||
-    !uris.every((u) => typeof u === "string" && registrableRedirect(u) != null)
-  ) {
-    return {
-      error: "invalid_redirect_uri",
-      description: `redirect_uris: 1 to ${MAX_REDIRECTS} https or loopback http URIs`,
-    };
-  }
-  const redirectUris = [...new Set(uris as string[])];
-  const payload = Buffer.from(
-    JSON.stringify({ n: name, r: redirectUris }),
-  ).toString("base64url");
-  return {
-    clientId: `${registeredPrefix}${payload}.${mac(key, payload)}`,
-    name,
-    redirectUris,
-  };
-}
-
-/** A registered client from its ID, if this server signed it */
-function registeredClient(
-  clientId: string,
-  key: Buffer,
-): ToolClient | undefined {
-  if (!clientId.startsWith(registeredPrefix)) return undefined;
-  const [payload, sig, ...rest] = clientId
-    .slice(registeredPrefix.length)
-    .split(".");
-  if (payload == null || sig == null || rest.length > 0) return undefined;
-  const want = Buffer.from(mac(key, payload));
-  const got = Buffer.from(sig);
-  if (got.length !== want.length || !timingSafeEqual(got, want)) {
-    return undefined;
-  }
-  let meta: { n?: unknown; r?: unknown };
-  try {
-    meta = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
-    return undefined;
-  }
-  if (typeof meta.n !== "string" || !Array.isArray(meta.r)) return undefined;
-  const allowed = meta.r.filter((u): u is string => typeof u === "string");
-  return {
-    id: clientId,
-    name: meta.n,
-    registered: true,
-    redirects: (uri) =>
-      allowed.some((a) => {
-        if (a === uri.href) return true;
-        // RFC 8252 7.3: a loopback redirect may come back on any port
-        const reg = new URL(a);
-        return (
-          loopback(reg) &&
-          loopback(uri) &&
-          reg.hostname === uri.hostname &&
-          reg.pathname === uri.pathname &&
-          reg.search === uri.search
-        );
-      }),
-  };
-}
-
-/** A client of this server: a built-in one, or one registered here */
-export function knownClient(
+/** A client of this server: a built-in one, or one its metadata document describes */
+export async function knownClient(
   clientId: unknown,
-  key: Buffer,
-): ToolClient | undefined {
-  if (typeof clientId !== "string") return undefined;
-  if (Object.hasOwn(toolClients, clientId)) return toolClients[clientId];
-  return registeredClient(clientId, key);
+): Promise<{ client: ToolClient } | { error: string }> {
+  if (typeof clientId !== "string") return { error: "Unknown client_id" };
+  if (Object.hasOwn(toolClients, clientId)) {
+    return { client: toolClients[clientId]! };
+  }
+  if (metadataUrl(clientId) == null) return { error: "Unknown client_id" };
+  const found = await clientFromMetadata(clientId);
+  if ("error" in found) return found;
+  const c = found.client;
+  return {
+    client: {
+      id: c.id,
+      name: c.name,
+      host: c.host,
+      redirects: (uri) => redirectsTo(c, uri),
+    },
+  };
+}
+
+/** Whether `clientId` may be a client's, without fetching anything (token endpoint: the grant holds the one checked) */
+export function clientIdForm(clientId: string): boolean {
+  return Object.hasOwn(toolClients, clientId) || metadataUrl(clientId) != null;
+}
+
+/** What Connected tools calls a grant's client: its name, or its client ID's host */
+export function clientLabel(clientId: string): string {
+  if (Object.hasOwn(toolClients, clientId)) return toolClients[clientId]!.name;
+  return metadataUrl(clientId)?.host ?? clientId;
 }
 
 /** The client `clientId` with `redirectUri` allowed, or why not */
-export function toolClient(
+export async function toolClient(
   clientId: unknown,
   redirectUri: unknown,
-  key: Buffer,
-): { client: ToolClient } | { error: string } {
-  const client = knownClient(clientId, key);
-  if (client == null) return { error: "Unknown client_id" };
+): Promise<{ client: ToolClient } | { error: string }> {
+  const found = await knownClient(clientId);
+  if ("error" in found) return found;
+  const { client } = found;
   let uri: URL | undefined;
   try {
     uri = typeof redirectUri === "string" ? new URL(redirectUri) : undefined;

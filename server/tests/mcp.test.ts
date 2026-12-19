@@ -1,6 +1,6 @@
 import request from "supertest";
 import type http from "http";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -10,8 +10,53 @@ import { server } from "../server.ts";
 import { getDbCases } from "./helpers/db-cases.ts";
 import { useTestContextOnce } from "./helpers/context.ts";
 import type { ServerConfig } from "../types/config.ts";
+import { clearMetadataCache, metadataDeps } from "../tools/cimd.ts";
 
 const CLAUDE = "https://claude.example/api/mcp/auth_callback";
+/** Claude's client ID: its metadata document (CIMD) */
+const CLAUDE_ID = "https://claude.example/oauth/mcp-client.json";
+
+/** Documents on the web, by URL: one local server stands in for every host */
+const documents = new Map<string, unknown>([
+  [
+    CLAUDE_ID,
+    {
+      client_id: CLAUDE_ID,
+      client_name: "Claude",
+      redirect_uris: [CLAUDE, "http://127.0.0.1:33418/callback"],
+      token_endpoint_auth_method: "none",
+    },
+  ],
+]);
+const realDeps = { ...metadataDeps };
+let web: http.Server;
+
+beforeAll(async () => {
+  web = createServer((req, res) => {
+    const body = documents.get(`https://${req.headers.host}${req.url}`);
+    res.statusCode = body == null ? 404 : 200;
+    res.end(JSON.stringify(body ?? {}));
+  });
+  await new Promise<void>((r) => web.listen(0, "127.0.0.1", r));
+  const port = (web.address() as AddressInfo).port;
+  metadataDeps.lookup = async () => [{ address: "93.184.215.14", family: 4 }];
+  metadataDeps.request = (options, cb) =>
+    httpRequest(
+      {
+        host: "127.0.0.1",
+        port,
+        path: options.path,
+        method: options.method,
+        headers: { ...options.headers, host: String(options.host) },
+      },
+      cb,
+    );
+});
+afterAll(async () => {
+  Object.assign(metadataDeps, realDeps);
+  clearMetadataCache();
+  await new Promise((r) => web.close(r));
+});
 
 for (const { factory, name } of getDbCases()) {
   describe(name, () => {
@@ -43,26 +88,13 @@ for (const { factory, name } of getDbCases()) {
         return res.body.token as string;
       }
 
-      const register = (body: Record<string, unknown>) =>
-        request(base).post("/api/v1/tools/register").send(body);
-
-      async function registered(redirect = CLAUDE): Promise<string> {
-        const res = await register({
-          client_name: "Claude",
-          redirect_uris: [redirect],
-          token_endpoint_auth_method: "client_secret_post",
-        });
-        expect(res.status).toBe(201);
-        return res.body.client_id as string;
-      }
-
-      /** A registered client's tokens, through consent and the token endpoint */
+      /** A client's tokens, through consent and the token endpoint */
       async function connect(
         jwt: string,
         o: { scope?: string; redirect?: string; clientId?: string } = {},
       ) {
         const redirect = o.redirect ?? CLAUDE;
-        const clientId = o.clientId ?? (await registered(redirect));
+        const clientId = o.clientId ?? CLAUDE_ID;
         const verifier = randomBytes(32).toString("base64url");
         const challenge = createHash("sha256")
           .update(verifier)
@@ -114,64 +146,44 @@ for (const { factory, name } of getDbCases()) {
         return { client, call };
       }
 
-      it("registers clients without storing them; only its own IDs count", async () => {
-        const res = await register({
-          client_name: "Claude",
-          redirect_uris: [CLAUDE, "http://127.0.0.1:33418/callback"],
-          token_endpoint_auth_method: "client_secret_post",
-        });
-        expect(res.status).toBe(201);
-        expect(res.body).toMatchObject({
-          client_name: "Claude",
-          redirect_uris: [CLAUDE, "http://127.0.0.1:33418/callback"],
-          token_endpoint_auth_method: "none",
-          grant_types: ["authorization_code", "refresh_token"],
-        });
-        expect(res.body.client_secret).toBeUndefined();
-        const id = res.body.client_id as string;
+      it("knows clients by their metadata documents (CIMD)", async () => {
+        const jwt = await login("mcpclients@example.com");
         const ask = (clientId: string, uri: string) =>
-          request(base).get(
-            `/api/v1/tools/clients/${encodeURIComponent(clientId)}?redirect_uri=${encodeURIComponent(uri)}`,
-          );
-        expect((await ask(id, CLAUDE)).body).toEqual({
-          id,
+          request(base)
+            .get(
+              `/api/v1/tools/clients/${encodeURIComponent(clientId)}?redirect_uri=${encodeURIComponent(uri)}`,
+            )
+            .set("Authorization", `Bearer ${jwt}`);
+        expect((await ask(CLAUDE_ID, CLAUDE)).body).toEqual({
+          id: CLAUDE_ID,
           name: "Claude",
-          registered: true,
+          host: "claude.example",
         });
         // A loopback redirect may come back on another port (RFC 8252)
-        expect((await ask(id, "http://127.0.0.1:50000/callback")).status).toBe(
-          200,
-        );
-        expect((await ask(id, "https://claude.example/other")).status).toBe(
-          400,
-        );
-        // Another name with the same signature is no client of ours
-        const [payload, sig] = id.slice("reg_".length).split(".");
-        const forged = Buffer.from(
-          JSON.stringify({ n: "Bazaar CLI", r: [CLAUDE] }),
-        ).toString("base64url");
-        expect(payload).not.toBe(forged);
-        expect((await ask(`reg_${forged}.${sig}`, CLAUDE)).status).toBe(400);
+        expect(
+          (await ask(CLAUDE_ID, "http://127.0.0.1:50000/callback")).status,
+        ).toBe(200);
+        expect(
+          (await ask(CLAUDE_ID, "https://claude.example/other")).status,
+        ).toBe(400);
+        // No document there, or not an https URL: no client
+        const none = await ask("https://claude.example/nothing.json", CLAUDE);
+        expect(none.status).toBe(400);
+        expect(none.body.message).toMatch(/answered 404/);
+        expect((await ask("reg_abc.def", CLAUDE)).body).toEqual({
+          message: "Unknown client_id",
+        });
+        // Registration is gone: CIMD only
+        expect(
+          (
+            await request(base)
+              .post("/api/v1/tools/register")
+              .send({ client_name: "X", redirect_uris: [CLAUDE] })
+          ).status,
+        ).toBe(404);
       });
 
-      it("refuses registrations that could send codes anywhere", async () => {
-        for (const body of [
-          { client_name: "X", redirect_uris: ["http://evil.example/cb"] },
-          { client_name: "X", redirect_uris: ["https://a.example/#x"] },
-          { client_name: "X", redirect_uris: ["cursor://callback"] },
-          { client_name: "X", redirect_uris: [] },
-          { client_name: "", redirect_uris: [CLAUDE] },
-          { redirect_uris: [CLAUDE] },
-        ]) {
-          const res = await register(body);
-          expect(res.status, JSON.stringify(body)).toBe(400);
-          expect(res.body.error).toMatch(
-            /^invalid_(redirect_uri|client_metadata)$/,
-          );
-        }
-      });
-
-      it("lists a registered client's grant under its name", async () => {
+      it("lists a client's grant under its client ID's host", async () => {
         const jwt = await login("mcpgrants@example.com");
         await connect(jwt);
         const grants = await request(base)
@@ -179,7 +191,7 @@ for (const { factory, name } of getDbCases()) {
           .set("Authorization", `Bearer ${jwt}`);
         expect(
           grants.body.map((g: { clientName: string }) => g.clientName),
-        ).toEqual(["Claude"]);
+        ).toEqual(["claude.example"]);
       });
 
       it("tells clients without a tool token where to get one (RFC 9728)", async () => {

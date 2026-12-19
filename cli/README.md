@@ -113,7 +113,7 @@ claude mcp add bazaar-dev -- npx -y @bzr/bazaar-cli mcp --dev
 
 - The tools use the CLI's login. Ask Claude to connect to Bazaar (its `bazaar_connect` tool): it opens the same consent page as `bzr login`, also asking for your apps' data, and that login is then the CLI's too. `--server` says where to log in when you aren't.
 - `--dev` runs the tools on a mock of their own, with test people to log in as, for trying an app on this computer before it goes live.
-- A client that speaks MCP over HTTP can use the server's `/mcp` instead (e.g. `claude mcp add --transport http bazaar https://<your Bazaar>/mcp`): it registers and logs in by itself.
+- A client that speaks MCP over HTTP can use the server's `/mcp` instead (e.g. `claude mcp add --transport http bazaar https://<your Bazaar>/mcp`): it identifies itself (with a client ID metadata document) and logs in by itself.
 
 ## License
 

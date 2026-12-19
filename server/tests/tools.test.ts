@@ -237,14 +237,13 @@ for (const { factory, name } of getDbCases()) {
             message: "redirect_uri is not allowed for Bazaar CLI",
           });
         }
-        const client = await request(httpServer).get(
-          `/api/v1/tools/clients/bzr-cli?redirect_uri=${encodeURIComponent(REDIRECT)}`,
-        );
-        expect(client.body).toEqual({
-          id: "bzr-cli",
-          name: "Bazaar CLI",
-          registered: false,
-        });
+        const clientUrl = `/api/v1/tools/clients/bzr-cli?redirect_uri=${encodeURIComponent(REDIRECT)}`;
+        // Logged in only: describing a client may fetch its document
+        expect((await request(httpServer).get(clientUrl)).status).toBe(401);
+        const client = await request(httpServer)
+          .get(clientUrl)
+          .set("Authorization", `Bearer ${jwt}`);
+        expect(client.body).toEqual({ id: "bzr-cli", name: "Bazaar CLI" });
 
         expect((await consent(jwt)).get("error")).toBe("invalid_request");
         const { challenge } = pkce();
@@ -468,7 +467,7 @@ for (const { factory, name } of getDbCases()) {
           token_endpoint: `${issuer}/api/v1/tools/token`,
           revocation_endpoint: `${issuer}/api/v1/tools/revoke`,
           code_challenge_methods_supported: ["S256"],
-          registration_endpoint: `${issuer}/api/v1/tools/register`,
+          client_id_metadata_document_supported: true,
           scopes_supported: [
             "apps:read",
             "apps:write",
@@ -477,6 +476,7 @@ for (const { factory, name } of getDbCases()) {
           ],
           authorization_response_iss_parameter_supported: true,
         });
+        expect(res.body.registration_endpoint).toBeUndefined();
       });
 
       it("names itself in each consent answer (RFC 9207 iss)", async () => {

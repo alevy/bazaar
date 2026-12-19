@@ -315,14 +315,14 @@ export interface SessionRecord {
 }
 
 /**
- * What a user let a tool (the CLI; later MCP clients) do: scopes, until
+ * What a user let a tool (the CLI, MCP clients) do: scopes, until
  * when. Holds the hashes of its current tokens, never the tokens. Created
  * pending on consent (code only); the code exchange gives it its tokens.
  */
 export interface ToolGrantRecord {
   id: string;
   userId: string;
-  /** A built-in tool client (`toolClients` in `server/tools/index.ts`) */
+  /** A built-in tool client (`toolClients` in `server/tools/index.ts`), or a metadata document URL (CIMD) */
   clientId: string;
   scopes: string[];
   /** The apps it reaches; absent: all the user's, new ones too */

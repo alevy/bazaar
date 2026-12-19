@@ -39,8 +39,8 @@ const query = Object.fromEntries(
 ) as Record<string, string>;
 
 const clientName = ref("");
-/** The client registered itself, so its name is its own word */
-const registered = ref(false);
+/** A client that describes itself (CIMD): the host its description is on */
+const clientHost = ref<string | undefined>();
 const error = ref("");
 const busy = ref(false);
 
@@ -84,7 +84,8 @@ void (async () => {
       { params: { redirect_uri: query.redirect_uri } },
     );
     clientName.value = res.data.name;
-    registered.value = res.data.registered === true;
+    clientHost.value =
+      typeof res.data.host === "string" ? res.data.host : undefined;
   } catch (e) {
     error.value = getHttpErrorMessage(e);
   }
@@ -133,11 +134,13 @@ async function answer(allow: boolean) {
           Connect {{ clientName }}
         </h1>
         <p class="-mt-1.5 text-sm text-muted">
-          Running on
+          <template v-if="clientHost"
+            >Described by
+            <span class="font-mono text-strong">{{ clientHost }}</span>,
+            running</template
+          ><template v-else>Running</template> on
           <span class="font-mono text-strong">{{ redirectHost }}</span>. Allow
-          only if you just started it<template v-if="registered"
-            >: Bazaar can't confirm the name, only where it runs</template
-          >.
+          only if you just started it.
         </p>
         <div
           v-if="store.info.handle"

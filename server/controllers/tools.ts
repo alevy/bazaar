@@ -25,9 +25,8 @@ import {
   toolDataMessage,
   pkcePattern,
   s256,
-  clientKey,
-  knownClient,
-  registerClient,
+  clientIdForm,
+  clientLabel,
   toolClient,
   toolScopes,
 } from "../tools/index.ts";
@@ -51,13 +50,9 @@ export const mcpPath = "/mcp";
 
 /** The client's name, if it may receive codes at `redirect_uri` (consent page) */
 export const getToolClient =
-  (config: ServerConfig) =>
-  (req: Request, res: Response): void => {
-    const found = toolClient(
-      req.params.clientId,
-      req.query.redirect_uri,
-      clientKey(config.jwtPrivateKey),
-    );
+  (_config: ServerConfig) =>
+  async (req: Request, res: Response): Promise<void> => {
+    const found = await toolClient(req.params.clientId, req.query.redirect_uri);
     if ("error" in found) {
       res.status(400).json({ message: found.error });
       return;
@@ -65,33 +60,8 @@ export const getToolClient =
     res.json({
       id: found.client.id,
       name: found.client.name,
-      // The client named itself: the consent page says so
-      registered: found.client.registered === true,
-    });
-  };
-
-/** RFC 7591 dynamic registration, for MCP clients: a client ID, nothing stored */
-export const registerToolClient =
-  (config: ServerConfig) =>
-  (req: Request, res: Response): void => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const got = registerClient(body, clientKey(config.jwtPrivateKey));
-    if ("error" in got) {
-      res
-        .status(400)
-        .json({ error: got.error, error_description: got.description });
-      return;
-    }
-    // Public clients with PKCE only: whatever was asked, no secret (RFC 7591 3.2.1)
-    res.status(201).json({
-      client_id: got.clientId,
-      client_id_issued_at: Math.floor(Date.now() / 1000),
-      client_name: got.name,
-      redirect_uris: got.redirectUris,
-      grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"],
-      token_endpoint_auth_method: "none",
-      scope: toolScopes.join(" "),
+      // A client that describes itself: the page names who published that
+      ...(found.client.host != null && { host: found.client.host }),
     });
   };
 
@@ -103,11 +73,7 @@ export const authorizeTool = createRestHandler(
   {},
   async ({ userId, stores, config, req, res }) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const found = toolClient(
-      body.client_id,
-      body.redirect_uri,
-      clientKey(config.jwtPrivateKey),
-    );
+    const found = await toolClient(body.client_id, body.redirect_uri);
     // Never redirect where the client may not receive codes
     if ("error" in found) {
       res.status(400).json({ message: found.error });
@@ -277,10 +243,8 @@ export const toolToken =
     const body = (req.body ?? {}) as Record<string, unknown>;
     const stores = config.stores;
     const clientId = str(body.client_id);
-    if (
-      clientId == null ||
-      knownClient(clientId, clientKey(config.jwtPrivateKey)) == null
-    ) {
+    // The grant holds the client checked at consent: nothing to fetch here
+    if (clientId == null || !clientIdForm(clientId)) {
       oauthError(res, "invalid_client", "Unknown client_id");
       return;
     }
@@ -398,16 +362,14 @@ export const revokeToolToken =
 /** The user's grants in use (pending, run-out and idle-too-long ones left out) */
 export const listToolGrants = createRestHandler(
   {},
-  async ({ userId, stores, config, res }) => {
+  async ({ userId, stores, res }) => {
     const mine = sendResult(res, await stores.toolGrants.of(userId));
     if (mine === null) return;
     res.json(
       mine.filter(inUse).map((g) => ({
         id: g.id,
         clientId: g.clientId,
-        clientName:
-          knownClient(g.clientId, clientKey(config.jwtPrivateKey))?.name ??
-          g.clientId,
+        clientName: clientLabel(g.clientId),
         scopes: g.scopes,
         apps: g.apps ?? { except: [] },
         createdAt: g.createdAt,
@@ -548,13 +510,14 @@ export const toolAuthServerMetadata =
       authorization_endpoint: `${url}/connect`,
       token_endpoint: `${url}/api/v1/tools/token`,
       revocation_endpoint: `${url}/api/v1/tools/revoke`,
-      registration_endpoint: `${url}/api/v1/tools/register`,
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
       revocation_endpoint_auth_methods_supported: ["none"],
       authorization_response_iss_parameter_supported: true,
+      // MCP clients name themselves with a metadata document URL (tools/cimd.ts)
+      client_id_metadata_document_supported: true,
       scopes_supported: toolScopes,
     });
   };
