@@ -101,11 +101,12 @@ REST API only. No Socket.IO endpoints.
 | `GET` | `/app_authorizations/` | JWT | List apps the user has authorized |
 | `DELETE` | `/app_authorizations/:id` | JWT | Revoke an app authorization |
 
-**Tool grants** (OAuth 2.1 for tools such as the CLI, `server/controllers/tools.ts`):
+**Tool grants** (OAuth 2.1 for tools: the CLI, MCP clients; `server/controllers/tools.ts`):
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | `GET` | `/.well-known/oauth-authorization-server` (root, not `/api/v1`) | None | RFC 8414 metadata: the dashboard's `/connect` page is the authorization endpoint |
+| `GET` | `/.well-known/oauth-protected-resource/mcp` (root) | None | RFC 9728 metadata for `/mcp`: `resource` `<server>/mcp`, this server as its authorization server, the tool scopes |
 | `GET` | `/tools/clients/:clientId?redirect_uri=` | JWT | The client's name, and for a client with a metadata document the `host` its client ID is on, if it may receive codes at `redirect_uri` (the consent page asks). Logged in only: it may fetch the document |
 | `POST` | `/tools/authorize` | JWT | The consent page's answer: a pending grant and `{ redirectURL }` with `code`, `state` and `iss` (this server, RFC 9207), or `error=access_denied` with `deny: true`. `apps`: `{ only: [ids] }` or `{ except: [ids] }` (absent: all the user's apps, new ones too); malformed: `error=invalid_request` |
 | `POST` | `/tools/token` | None (code + PKCE verifier, or refresh token) | `authorization_code` and `refresh_token` grants; RFC 6749 answers and errors |
@@ -115,7 +116,15 @@ REST API only. No Socket.IO endpoints.
 | `PATCH` | `/tools/grants/:grantId` | JWT | Change which apps it reaches: `{ apps: { only } \| { except } }`; malformed: 400; another user's: 404 "Grant does not exist" |
 | `DELETE` | `/tools/grants/:grantId` | JWT | End a grant; another user's: 404 "Grant does not exist" |
 
+**MCP** (`server/routes/mcp.ts`, the tools from `mcp/`):
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/mcp` (root) | Tool token | MCP over Streamable HTTP, stateless, JSON answers. No token or a bad one: 401 with `WWW-Authenticate: Bearer resource_metadata="<server>/.well-known/oauth-protected-resource/mcp"`; a dashboard JWT: 401 "/mcp takes tool tokens only". The tools call this server's REST and data APIs with the caller's token, so its scopes, apps and read-only limits hold |
+| `GET`, `DELETE`, others | `/mcp` | — | 405, `Allow: POST`: no stream, no session |
+
 ### Constraints
+- `/mcp` calls this server's API at the address the request came in on (socket local address and port), never at a URL from the request (`Host`), which would let a caller send the server, with the token, to any host it reaches
 
 - A dashboard JWT carries the user's `tokenVersion` (`ver`; none counts as 0). `POST /users/logout-everywhere` raises it, and a JWT with another version answers 401 `{ message: "Logged out. Log in again." }`. Checked on the user record `authenticate` already reads: no extra lookup. App tokens are separate (revoke the app authorization). There is no WorkOS unlink.
 - `/auth/dev-login` is mounted only outside production mode or when `DEV_LOGIN_SECRET` is set (only ever on test deployments). Otherwise it returns 404.
