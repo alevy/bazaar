@@ -1,7 +1,8 @@
 /**
  * The Bazaar tools for MCP clients (mcp/, `@bzr/bazaar-mcp`) at /mcp:
  * Streamable HTTP, stateless, with a tool token (tools/index.ts) as the
- * bearer. The tools call this server's API with it, as the tool would.
+ * bearer. The tools call this server's API with it, as the tool would, at
+ * the address the request came in on (`selfUrl`).
  */
 import express from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -14,6 +15,18 @@ import type {
 } from "../types/index.ts";
 import { authenticate } from "../middleware/auth.ts";
 import { mcpPath, serverUrl } from "../controllers/tools.ts";
+
+/**
+ * This server, where this request came in: the tools call its API there.
+ * Never a URL from the request (`Host`), which would let a caller point the
+ * server, and the token, at any host it can reach. Core serves plain HTTP;
+ * TLS ends in front of it.
+ */
+export function selfUrl(req: Request): string {
+  const { localAddress, localPort } = req.socket;
+  const ip = (localAddress ?? "127.0.0.1").replace(/^::ffff:(?=\d+\.)/, "");
+  return `http://${ip.includes(":") ? `[${ip}]` : ip}:${localPort}`;
+}
 
 const bearer = (req: Request): string | undefined => {
   const m = /^Bearer (\S+)$/i.exec(req.get("authorization") ?? "");
@@ -49,7 +62,7 @@ export const mcpRouter = (config: ServerConfig): express.Router => {
     async (req: Request, res: Response) => {
       const token = bearer(req);
       const auth = new TokenAuth({
-        baseUrl: serverUrl(config, req),
+        baseUrl: selfUrl(req),
         token: async () => token,
       });
       const server = buildServer(auth);

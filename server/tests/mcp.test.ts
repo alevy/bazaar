@@ -1,5 +1,6 @@
 import request from "supertest";
 import type http from "http";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -248,6 +249,35 @@ for (const { factory, name } of getDbCases()) {
         });
         expect(got.text).toContain("hello");
         await client.close();
+      });
+
+      it("calls its own API, never the host a request names", async () => {
+        const seen: string[] = [];
+        const capture = createServer((req, res) => {
+          seen.push(`${req.method} ${req.url}`);
+          res.end("{}");
+        });
+        await new Promise<void>((r) => capture.listen(0, "127.0.0.1", r));
+        const port = (capture.address() as AddressInfo).port;
+        try {
+          const token = await connect(await login("mcphost@example.com"));
+          const res = await request(base)
+            .post("/mcp")
+            .set("Host", `127.0.0.1:${port}`)
+            .set("Authorization", `Bearer ${token}`)
+            .set("Accept", "application/json, text/event-stream")
+            .send({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/call",
+              params: { name: "bazaar_whoami", arguments: {} },
+            });
+          expect(res.status).toBe(200);
+          expect(JSON.stringify(res.body)).toContain("Name: mcphost");
+          expect(seen).toEqual([]);
+        } finally {
+          await new Promise((r) => capture.close(r));
+        }
       });
 
       it("a data:read grant reads through the tools but can't write", async () => {
