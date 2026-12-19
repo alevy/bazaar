@@ -259,11 +259,16 @@ for (const { factory, name } of getDbCases()) {
         });
         expect(scope.get("error")).toBe("invalid_scope");
         expect(scope.get("code")).toBeNull();
-        const target = await consent(jwt, {
+        // Another server's tool: told on the consent page, not to the client
+        const target = await authorize(jwt, {
           code_challenge: challenge,
           resource: "https://other.example",
         });
-        expect(target.get("error")).toBe("invalid_target");
+        expect(target.status).toBe(400);
+        expect(target.body.message).toMatch(
+          /^Your account is on http:\/\/\S+, not https:\/\/other\.example\. Set the tool up with http:\/\/\S+\/mcp \(MCP clients\)/,
+        );
+        expect(target.body.redirectURL).toBeUndefined();
         const denied = await consent(jwt, { deny: true });
         expect(denied.get("error")).toBe("access_denied");
         expect(denied.get("state")).toBe("s1");

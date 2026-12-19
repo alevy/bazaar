@@ -157,9 +157,12 @@ export const authorizeTool = createRestHandler(
     // This server's API, or its MCP endpoint; a token works for both
     const resource = str(body.resource)?.replace(/\/+$/, "") ?? url;
     if (resource !== url && resource !== url + mcpPath) {
-      back({
-        error: "invalid_target",
-        error_description: `Not ${url} or ${url}${mcpPath}`,
+      // Most likely the tool was set up with another server of this
+      // deployment than the one the account is on, and clients don't follow
+      // `iss`: say so on the consent page, where the user can act on it
+      // (RFC 8707's invalid_target back to the client would only fail there)
+      res.status(400).json({
+        message: `Your account is on ${url}, not ${resource}. Set the tool up with ${url}${mcpPath} (MCP clients) or ${url}.`,
       });
       return;
     }

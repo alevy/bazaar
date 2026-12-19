@@ -212,6 +212,17 @@ describe("ConnectView", () => {
     expect(httpPost.mock.calls[0]![1]).toMatchObject({ deny: true });
   });
 
+  it("shows the server's refusal as is, and doesn't go back to the client", async () => {
+    const message =
+      "Your account is on https://b.example, not https://a.example/mcp. Set the tool up with https://b.example/mcp (MCP clients) or https://b.example.";
+    const location = await open();
+    httpPost.mockRejectedValueOnce(new Error(message));
+    button("Allow").click();
+    await flush();
+    expect(host.textContent).toContain(message);
+    expect(location.href).toBe("");
+  });
+
   it("shows why it can't connect an unknown client", async () => {
     httpGet.mockRejectedValueOnce(new Error("Unknown client_id"));
     setActivePinia(createPinia());
