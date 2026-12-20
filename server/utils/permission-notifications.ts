@@ -5,6 +5,7 @@ import type { NotificationRecord, TeamRecord } from "../types/db-records.ts";
 import { resolveOwnerDisplayName } from "./display-names.ts";
 import { pushNotifications } from "../push/deliver.ts";
 import { unrelated } from "./related.ts";
+import { blocked } from "./blocked.ts";
 
 export interface NotifyPermissionGrantedParams {
   stores: BazaarStores;
@@ -31,7 +32,8 @@ export const notifies = (notification?: SharingNotification): boolean =>
  *
  * Resolves display names, builds a default message if none provided, and
  * creates and pushes a notification for each. Skips members who aren't
- * related to the caller: they get the permission without a word.
+ * related to the caller or blocked them: they get the permission without a
+ * word.
  */
 export async function notifyPermissionGranted(
   params: NotifyPermissionGrantedParams,
@@ -56,7 +58,12 @@ export async function notifyPermissionGranted(
   const members = [...grantee.admins, ...grantee.members];
   const strangers = await unrelated(stores, callerId, appId, members);
   if (!strangers.success) return;
-  const users = members.filter((id) => !strangers.value.includes(id));
+  const users: string[] = [];
+  for (const id of members) {
+    if (strangers.value.includes(id)) continue;
+    if (await blocked(stores, id, callerId)) continue;
+    users.push(id);
+  }
 
   const created: NotificationRecord[] = [];
   for (const uId of users) {

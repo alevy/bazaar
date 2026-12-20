@@ -201,12 +201,28 @@ export interface NotificationRecord {
   path?: string;
 }
 
-/** notification_settings: whether a recipient takes an app's pushes. No row: yes */
+/**
+ * notification_settings: which pushes a recipient takes, for an app or (appId
+ * `allApps`) for all of them. No row: all
+ */
 export interface NotificationSettingsRecord {
   id: string;
   userId: string;
   appId: string;
   push: boolean;
+  /** From connected contacts (`utils/related.ts`) */
+  fromContacts: boolean;
+  /** From people in a team or org with the recipient */
+  fromTeams: boolean;
+  /** From everyone else: other users of the app */
+  fromOthers: boolean;
+}
+
+/** blocked_users: a user whose notifications `userId` doesn't get */
+export interface BlockedUserRecord {
+  id: string;
+  userId: string;
+  blockedId: string;
 }
 
 /** push_subscriptions: a user's device that gets an app's pushes */

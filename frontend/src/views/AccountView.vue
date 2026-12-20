@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BaseCard from "@/components/BaseCard.vue";
 import ConnectedTools from "@/components/ConnectedTools.vue";
+import AppNotifications from "@/components/AppNotifications.vue";
 import ProfileLink from "@/components/ProfileLink.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useStateStore } from "@/stores/state";
@@ -125,6 +126,7 @@ async function logoutEverywhere() {
         :key="i"
       />
 
+      <AppNotifications />
       <ConnectedTools />
 
       <BaseCard title="Logins" heading-level="h2">

@@ -750,11 +750,13 @@ Team routes answer by team, caller and action as the table says, and change the 
 
 Without push set up (`VAPID_*`), `key` and `subscribe` are refused, BadRequest "Push notifications aren't set up on this server", and `subscribed` answers `false`. The server doesn't start with `VAPID_*` that can't work. An endpoint must be `https` on a browser push service (`api/push.ts` `pushHosts`), else BadRequest "Not a push service endpoint". Bazaar posts nowhere else and follows no redirect. Its keys must be a P-256 point and a 16-byte secret, else BadRequest "Not a device's push keys". An endpoint belongs to one user: subscribing it removes it from whoever had it (a shared device gets the last user's pushes). At most 10 devices per user and app; a new one drops the oldest. Both hold for requests at once too.
 
-A stored notification, from `v1:notifications:create` or a permission grant, is pushed to the recipient's devices for its app, unless it was sent with `push: false` or they turned push off for the app. The push carries `{id, appId, appName, senderId, senderName, message, path, ts}`, encrypted for the device (RFC 8291), `Urgency: high`, kept 24 h for an offline device. Pushes go out in the background, at most 50 at once per push service and server: no reply waits for them or fails with them. Each recipient counts against the push rate limit (1000 per hour, 5000 per day, per sender and app); past it the notification stands without its push. A device the push service calls gone (404, 410) is deleted; one subscribed with another VAPID key is skipped. Ending a session deletes its devices, revoking the app's authorization all the user's devices for it. A refreshed token is a new session: its device goes with it once it subscribes or asks `subscribed` again.
+A stored notification, from `v1:notifications:create` or a permission grant, is pushed to the recipient's devices for its app, unless it was sent with `push: false` or the recipient's settings turn it away (below). The push carries `{id, appId, appName, senderId, senderName, message, path, ts}`, encrypted for the device (RFC 8291), `Urgency: high`, kept 24 h for an offline device. Pushes go out in the background, at most 50 at once per push service and server: no reply waits for them or fails with them. Each recipient counts against the push rate limit (1000 per hour, 5000 per day, per sender and app); past it the notification stands without its push. A device the push service calls gone (404, 410) is deleted; one subscribed with another VAPID key is skipped. Ending a session deletes its devices, revoking the app's authorization all the user's devices for it. A refreshed token is a new session: its device goes with it once it subscribes or asks `subscribed` again.
 
-**Only related senders notify** (`server/utils/related.ts`, the rule emails have, below): in an app the recipient uses, anyone; in others, only themselves, a connected contact who trusts the sender, or a member of a team or org with the sender. Otherwise `v1:notifications:create` stores and pushes nothing and answers the same, so the sender can't tell; a permission grant creates no notification for that grantee. A grant's notification has the granting user as its sender, also when they share from another owner's DB.
+**Only related senders notify** (`server/utils/related.ts`, the rule emails have, below): in an app the recipient uses, anyone; in others, only themselves, a connected contact who trusts the sender, or a member of a team or org with the sender. Never one the recipient blocked. Otherwise `v1:notifications:create` stores and pushes nothing and answers the same, so the sender can't tell; a permission grant creates no notification for that grantee (the permission is granted all the same). A grant's notification has the granting user as its sender, also when they share from another owner's DB.
 
-**Recipient setting, per app:** push, on until turned off. Only the recipient changes it, on the dashboard (REST below). Apps can neither read nor change it. Stored in `notification_settings`. Off: nothing is pushed, the devices stay subscribed, and the notification is still created: listed in the app and on the dashboard.
+**Recipient settings, for all apps and per app** (`server/utils/notification-settings.ts`): `push`, and from whom: `fromContacts` (a connected contact), `fromTeams` (in a team or org with them), `fromOthers` (neither: another user of the app). All on until turned off. A push goes out only when both the settings for all apps and the app's let it through: push on in both, and in both one of the sender's relations allowed. Their own notifications always. Only the recipient changes them, on the dashboard (REST below). Apps can neither read nor change them. Stored in `notification_settings`, all apps under `appId` `*`. Turned away: nothing is pushed, the devices stay subscribed, and the notification is still created: listed in the app and on the dashboard.
+
+**Blocked users** (`blocked_users`): the recipient gets none of their notifications, in any app: not stored, not pushed, the same answer (above). Only the recipient sees and changes the list, on the dashboard. No allow list.
 
 **Email (Socket.IO):**
 
@@ -794,14 +796,19 @@ Each recipient counts against the email rate limit (100 per hour, 300 per day, p
 | `GET` | `/notifications/` | JWT | List own notifications, without hidden ones |
 | `PUT` | `/notifications/:notificationId` | JWT | Hide a notification |
 | `PUT` | `/notifications` | JWT | Hide own notifications of an app up to a time, `{appId, until}`; later ones stay |
-| `GET` | `/notifications/settings/:appId` | JWT | Own settings for the app, `{push, pushDevices}` |
-| `PUT` | `/notifications/settings/:appId` | JWT | Turn the app's pushes on or off, `{push}`. 404 "App does not exist" |
+| `GET` | `/notifications/settings` | JWT | Own settings for all apps, `{push, fromContacts, fromTeams, fromOthers}` |
+| `PUT` | `/notifications/settings` | JWT | Change them: any of `{push, fromContacts, fromTeams, fromOthers}`, at least one |
+| `GET` | `/notifications/settings/:appId` | JWT | Own settings for the app, `{push, fromContacts, fromTeams, fromOthers, pushDevices}` |
+| `PUT` | `/notifications/settings/:appId` | JWT | Change them, as above. 404 "App does not exist" |
+| `GET` | `/notifications/blocked` | JWT | Users you blocked, `[{id, handle, name}]` |
+| `PUT` | `/notifications/blocked/:userId` | JWT | Block a user; again: no change. 400 "You can't block yourself", 404 "User does not exist" |
+| `DELETE` | `/notifications/blocked/:userId` | JWT | Unblock a user |
 
 ### Constraints
 
 - User CANNOT list or modify other users' notifications
 - User CANNOT send emails to non-existent users
-- Recipients can turn off an app's pushes, not its emails, and can't block single senders. Contact requests and org invites email whoever they name, with fixed texts.
+- Recipients can turn off pushes, by app and by sender's relation, and block single senders' notifications; not an app's emails, nor single senders' emails. Contact requests and org invites email whoever they name, with fixed texts.
 
 ### Gaps
 

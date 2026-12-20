@@ -2,6 +2,7 @@ import type { BazaarStores } from "../bazaar/stores.ts";
 import type { ApiError } from "../types/api.ts";
 import { ok, err, type Result } from "../types/result.ts";
 import { dbErrorToApiError } from "../errors/api.ts";
+import { blocked } from "./blocked.ts";
 
 /**
  * Of `recipientIds`, the ones `senderId` may not email through `appId`.
@@ -41,10 +42,32 @@ export async function unrelated(
   return ok(out);
 }
 
+/** How `senderId` relates to `recipientId`: a contact, in a team or org with them */
+export async function relation(
+  stores: BazaarStores,
+  senderId: string,
+  recipientId: string,
+): Promise<Result<{ contact: boolean; team: boolean }, ApiError>> {
+  const teams = await stores.teams.memberOf(senderId);
+  if (!teams.success) {
+    return err(dbErrorToApiError(teams.error, "Error looking up teams"));
+  }
+  const contact = await stores.contacts.between(senderId, recipientId);
+  if (!contact.success) {
+    return err(dbErrorToApiError(contact.error, "Error looking up contact"));
+  }
+  return ok({
+    contact: contact.value?.connected === true,
+    team: teams.value.some((t) =>
+      [...t.admins, ...t.members].includes(recipientId),
+    ),
+  });
+}
+
 /**
  * Whether `recipientId` gets notifications from `senderId` through `appId`:
  * only when related (above), so strangers can't reach people who don't use
- * the app. A failed lookup counts as no.
+ * the app, and not blocked by them. A failed lookup counts as no.
  */
 export async function reaches(
   stores: BazaarStores,
@@ -53,5 +76,9 @@ export async function reaches(
   recipientId: string,
 ): Promise<boolean> {
   const out = await unrelated(stores, senderId, appId, [recipientId]);
-  return out.success && out.value.length === 0;
+  return (
+    out.success &&
+    out.value.length === 0 &&
+    !(await blocked(stores, recipientId, senderId))
+  );
 }

@@ -744,6 +744,102 @@ for (const t of getDbCases()) {
       expect(push.sent).toHaveLength(1);
     });
 
+    test("who may push: contacts, teams, others; for the app and for all apps", async () => {
+      const set = (appId: string, change: object) =>
+        ctx().stores.notificationSettings.insert({
+          userId: recipientId,
+          appId,
+          push: true,
+          fromContacts: true,
+          fromTeams: true,
+          fromOthers: true,
+          ...change,
+        });
+      const pushed = async (message: string) => {
+        const before = push.sent.length;
+        await notify({ recipientId, message });
+        return push.sent.length > before;
+      };
+      await subscribe(recipientId, 1);
+
+      // Sam only shares the app with Rae
+      unwrap(await set(appId, { fromOthers: false }));
+      expect(await pushed("From someone else")).toBe(false);
+      // Still created: listed in the app and on the dashboard
+      const stored = await ctx().db.getAll(collectionNames.notifications, {
+        filter: { recipientId },
+      });
+      expect(stored.value).toMatchObject([{ message: "From someone else" }]);
+
+      // A contact now
+      await ctx().db.insertOne(collectionNames.contacts, {
+        userId: senderId,
+        contactUserId: recipientId,
+        connected: true,
+      });
+      expect(await pushed("From a contact")).toBe(true);
+      // Not from contacts in any app
+      unwrap(await set("*", { fromContacts: false }));
+      expect(await pushed("From a contact, all apps off")).toBe(false);
+
+      // Also in a team with Rae: the team lets it through
+      await seedPrimaryTeam(ctx().db, "shared-team", {
+        ownerId: senderId,
+        admins: [senderId],
+        members: [recipientId],
+        primary: false,
+      });
+      expect(await pushed("From a teammate")).toBe(true);
+    });
+
+    test("push off for all apps: nothing pushed in any", async () => {
+      await subscribe(recipientId, 1);
+      await ctx().db.insertOne(collectionNames.notification_settings, {
+        userId: recipientId,
+        appId: "*",
+        push: false,
+        fromContacts: true,
+        fromTeams: true,
+        fromOthers: true,
+      });
+      await notify({ recipientId, message: "Hi" });
+      expect(push.sent).toEqual([]);
+    });
+
+    test("a blocked sender's notifications are dropped, and the sender can't tell", async () => {
+      const { dbs, db } = ctx();
+      await createAppDB(dbs, getDbName(senderId, appId), senderId);
+      await seedPrimaryTeam(db, recipientId);
+      await subscribe(recipientId, 1);
+      const before = await notify({ recipientId, message: "Before" });
+      unwrap(
+        await ctx().stores.blockedUsers.insert({
+          userId: recipientId,
+          blockedId: senderId,
+        }),
+      );
+      expect(await notify({ recipientId, message: "Blocked" })).toEqual(before);
+      const shared = await call(permissionsCreate, senderId, {
+        permission: {
+          collectionName: "lists",
+          granteeType: "user",
+          granteeId: recipientId,
+          types: ["read"],
+        },
+        notification: { message: "Shared, blocked" },
+      });
+      await pushesDone();
+      // Shared all the same, without a word
+      expect(shared.error).toBeUndefined();
+      const stored = await ctx().db.getAll(collectionNames.notifications, {
+        filter: { recipientId },
+      });
+      expect(
+        (stored.value as { message: string }[]).map((n) => n.message),
+      ).toEqual(["Before"]);
+      expect(push.sent).toHaveLength(1);
+    });
+
     describe("settings over REST", () => {
       let httpServer: http.Server;
       const jwt = () =>
@@ -769,15 +865,95 @@ for (const t of getDbCases()) {
               .set("Authorization", jwt())
               .expect(200)
           ).body;
-        expect(await settings()).toEqual({ push: true, pushDevices: 1 });
+        const all = {
+          push: true,
+          fromContacts: true,
+          fromTeams: true,
+          fromOthers: true,
+        };
+        expect(await settings()).toEqual({ ...all, pushDevices: 1 });
         for (const push of [false, true]) {
           await request(httpServer)
             .put(path)
             .set("Authorization", jwt())
             .send({ push })
             .expect(204);
-          expect(await settings()).toEqual({ push, pushDevices: 1 });
+          expect(await settings()).toEqual({ ...all, push, pushDevices: 1 });
         }
+      });
+
+      test("settings for all apps, and who may push", async () => {
+        const settings = async (path: string) =>
+          (
+            await request(httpServer)
+              .get(path)
+              .set("Authorization", jwt())
+              .expect(200)
+          ).body;
+        const forAll = "/api/v1/notifications/settings";
+        const forApp = `${forAll}/${appId}`;
+        await request(httpServer)
+          .put(forAll)
+          .set("Authorization", jwt())
+          .send({ fromOthers: false })
+          .expect(204);
+        await request(httpServer)
+          .put(forApp)
+          .set("Authorization", jwt())
+          .send({ fromContacts: false, fromTeams: false })
+          .expect(204);
+        expect(await settings(forAll)).toEqual({
+          push: true,
+          fromContacts: true,
+          fromTeams: true,
+          fromOthers: false,
+        });
+        expect(await settings(forApp)).toEqual({
+          push: true,
+          fromContacts: false,
+          fromTeams: false,
+          fromOthers: true,
+          pushDevices: 0,
+        });
+        const bad = await request(httpServer)
+          .put(forAll)
+          .set("Authorization", jwt())
+          .send({ fromStrangers: false })
+          .expect(400);
+        expect(bad.body.message).toMatch(/"fromStrangers" is not allowed/);
+      });
+
+      test("blocking: list, block, unblock", async () => {
+        const blocked = async () =>
+          (
+            await request(httpServer)
+              .get("/api/v1/notifications/blocked")
+              .set("Authorization", jwt())
+              .expect(200)
+          ).body;
+        const block = (id: string) =>
+          request(httpServer)
+            .put(`/api/v1/notifications/blocked/${id}`)
+            .set("Authorization", jwt());
+        expect(await blocked()).toEqual([]);
+        // Twice is once
+        await block(senderId).expect(204);
+        await block(senderId).expect(204);
+        // No email: Rae and Sam aren't contacts
+        expect(await blocked()).toEqual([
+          { id: senderId, handle: "sam", name: "Sam Sender" },
+        ]);
+        expect((await block(recipientId).expect(400)).body.message).toBe(
+          "You can't block yourself",
+        );
+        expect((await block("nobody").expect(404)).body.message).toBe(
+          "User does not exist",
+        );
+        await request(httpServer)
+          .delete(`/api/v1/notifications/blocked/${senderId}`)
+          .set("Authorization", jwt())
+          .expect(204);
+        expect(await blocked()).toEqual([]);
       });
 
       test("changes at once all work", async () => {

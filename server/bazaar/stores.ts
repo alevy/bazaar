@@ -28,6 +28,7 @@ import type {
   LinkRecord,
   NotificationRecord,
   NotificationSettingsRecord,
+  BlockedUserRecord,
   PushSubscriptionRecord,
   ProductRecord,
   PurchaseRecord,
@@ -166,6 +167,10 @@ const notifications = owned<NotificationRecord, "recipientId">(
 );
 const notificationSettings = owned<NotificationSettingsRecord, "userId">(
   "notificationSettings",
+  "userId",
+);
+const blockedUsers = owned<BlockedUserRecord, "userId">(
+  "blockedUsers",
   "userId",
 );
 const pushSubscriptions = owned<PushSubscriptionRecord, "userId">(
@@ -362,6 +367,11 @@ const defs = {
     of: notificationSettings.of,
     insert: notificationSettings.insert,
     update: notificationSettings.update,
+  },
+  blockedUsers: {
+    of: blockedUsers.of,
+    insert: blockedUsers.insert,
+    deleteOf: blockedUsers.deleteOf,
   },
   pushSubscriptions: {
     of: pushSubscriptions.of,

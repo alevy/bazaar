@@ -60,7 +60,8 @@ export function pushNotifications(
 
 /**
  * Start the pushes of `notification`: to the recipient's devices for its
- * app, unless they turned push off for it or `callerId` is past the limit.
+ * app, unless their settings turn away its sender or `callerId` is past the
+ * limit.
  */
 async function startPushes(
   config: ServerConfig,
@@ -73,8 +74,9 @@ async function startPushes(
 
   const devices = await pushDevices(stores, push, recipientId, appId);
   if (!devices.success || devices.value.length === 0) return [];
-  const takes = await takesPush(stores, recipientId, appId);
-  if (!takes.success || !takes.value) return [];
+  if (!(await takesPush(stores, recipientId, appId, notification.senderId))) {
+    return [];
+  }
   if (config.watchdog.inc(rateLimitNames.push, callerId, appId) !== null) {
     return [];
   }

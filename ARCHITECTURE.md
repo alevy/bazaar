@@ -171,7 +171,8 @@ All tables below live in the **bazaar system database**, not in per-app database
 | `granted_permissions` | Index of permissions granted to a user/team across all apps (indexed by `granteeId` + `appId`). The actual access control record lives in the app DB's `_permissions` collection; this is a lookup index. |
 | `links` | Sharing links across all apps (indexed by `ownerId` + `appId`). Per-app storage would require iterating every app DB to list a user's links. |
 | `notifications` | User notifications (in-app), stored with the recipient; pushed to their devices unless sent with `push: false` (`push/deliver.ts`) |
-| `notification_settings` | Whether a recipient takes an app's pushes; no row: yes |
+| `notification_settings` | Which pushes a recipient takes, per app or for all apps (`appId` `*`): `push`, and from whom (`fromContacts`, `fromTeams`, `fromOthers`); no row: all (`utils/notification-settings.ts`) |
+| `blocked_users` | Users a recipient blocked: their notifications are dropped (`utils/blocked.ts`) |
 | `push_subscriptions` | A user's devices per app for Web Push (endpoint and keys from `PushSubscription`). An endpoint belongs to one user: its hash is the row's ID, and subscribing it again removes it from whoever had it. Gone (404/410) on a push: deleted. Dropped when the user ends the session that subscribed it (`sessionId`) or revokes the app. `serverKey`: the VAPID key it was subscribed with; with another one, no pushes |
 | `sent_emails` | Log of sent emails |
 | `api_usage` | API calls per user, UTC month, app and app DB owner (null: no app DB, or failed). Counted in memory by `utils/api-usage.ts`, added every minute; `lastAt` is the latest flush that added calls (the dashboard's apps list sorts by it). The same module refuses calls past the monthly allowance, from each user's month read again every minute. Kept for good: the dashboard's API calls page shows every month |

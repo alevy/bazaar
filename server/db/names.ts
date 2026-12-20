@@ -88,6 +88,7 @@ export const collectionNames = {
   links: "links",
   notifications: "notifications",
   notification_settings: "notification_settings",
+  blocked_users: "blocked_users",
   push_subscriptions: "push_subscriptions",
   sent_emails: "sent_emails",
 

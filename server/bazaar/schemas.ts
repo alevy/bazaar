@@ -20,6 +20,7 @@ import type {
   LinkRecord,
   NotificationRecord,
   NotificationSettingsRecord,
+  BlockedUserRecord,
   PushSubscriptionRecord,
   ProductRecord,
   PurchaseRecord,
@@ -143,6 +144,13 @@ export const bazaarTableSchemas: Record<string, ColumnDef[]> = {
     userId: req("string"),
     appId: req("string"),
     push: def("boolean", true),
+    fromContacts: def("boolean", true),
+    fromTeams: def("boolean", true),
+    fromOthers: def("boolean", true),
+  }),
+  [n.blocked_users]: columns<BlockedUserRecord>({
+    userId: req("string"),
+    blockedId: req("string"),
   }),
   [n.push_subscriptions]: columns<PushSubscriptionRecord>({
     userId: req("string"),
@@ -310,6 +318,9 @@ export const bazaarTableIndices: Record<string, IndexSpec[]> = {
   ],
   [n.notification_settings]: [
     { name: "userApp", columns: ["userId", "appId"], unique: true },
+  ],
+  [n.blocked_users]: [
+    { name: "userBlocked", columns: ["userId", "blockedId"], unique: true },
   ],
   [n.push_subscriptions]: [
     { name: "userApp", columns: ["userId", "appId"] },

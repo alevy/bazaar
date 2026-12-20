@@ -18,6 +18,7 @@ import type {
   LinkRecord,
   NotificationRecord,
   NotificationSettingsRecord,
+  BlockedUserRecord,
   PushSubscriptionRecord,
   ProductRecord,
   PurchaseRecord,
@@ -47,6 +48,7 @@ export interface LocalStores {
   links: FullStore<LinkRecord>;
   notifications: FullStore<NotificationRecord>;
   notificationSettings: FullStore<NotificationSettingsRecord>;
+  blockedUsers: FullStore<BlockedUserRecord>;
   pushSubscriptions: FullStore<PushSubscriptionRecord>;
   products: FullStore<ProductRecord>;
   purchases: FullStore<PurchaseRecord>;
@@ -102,6 +104,7 @@ export function createLocalStores(
     links: t(n.links),
     notifications: t(n.notifications),
     notificationSettings: t(n.notification_settings),
+    blockedUsers: t(n.blocked_users),
     pushSubscriptions: t(n.push_subscriptions),
     products: t(n.products),
     purchases: t(n.purchases),

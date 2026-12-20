@@ -7,7 +7,12 @@ import {
 } from "./handler-factory.ts";
 import { publicUser } from "../utils/shown.ts";
 import { pushDevices } from "../utils/push-devices.ts";
-import { setPush, takesPush } from "../utils/notification-settings.ts";
+import {
+  allApps,
+  pushSettings,
+  setPushSettings,
+  type PushSettings,
+} from "../utils/notification-settings.ts";
 
 /**
  * List the user's notifications, without hidden ones
@@ -137,55 +142,135 @@ export const hideAppNotifications = createRestHandler<{
   },
 );
 
-export type NotificationSettings = {
-  push: boolean;
-  /** Devices that get the app's pushes */
-  pushDevices: number;
+export type NotificationSettings = PushSettings & {
+  /** Devices that get the app's pushes; only for an app */
+  pushDevices?: number;
 };
 
+const settingsSchema = Joi.object({
+  push: Joi.boolean(),
+  fromContacts: Joi.boolean(),
+  fromTeams: Joi.boolean(),
+  fromOthers: Joi.boolean(),
+}).min(1);
+
 /**
- * Whether you take an app's pushes, and the devices that get them
- * Request param is appId
+ * Which pushes you take from an app, and the devices that get them; without
+ * appId, from all apps
+ * Request param is appId, optional
  */
 export const getNotificationSettings = createRestHandler(
   {},
   async ({ userId, config, stores, req, res }) => {
-    const appId = req.params.appId!;
-    const push = sendResult(res, await takesPush(stores, userId, appId));
-    if (push === null) return;
+    const appId = req.params.appId;
+    const settings = sendResult(
+      res,
+      await pushSettings(stores, userId, appId ?? allApps),
+    );
+    if (settings === null) return;
+    if (appId == null) {
+      res.send(settings satisfies NotificationSettings);
+      return;
+    }
     const devices = config.push
       ? sendResult(res, await pushDevices(stores, config.push, userId, appId))
       : [];
     if (devices === null) return;
-    const settings: NotificationSettings = {
-      push,
+    res.send({
+      ...settings,
       pushDevices: devices.length,
-    };
-    res.send(settings);
+    } satisfies NotificationSettings);
   },
 );
 
 /**
- * Turn an app's pushes on or off
- * Request param is appId, body is {push}
+ * Change which pushes you take from an app; without appId, from all apps
+ * Request param is appId, optional; body is any of {push, fromContacts,
+ * fromTeams, fromOthers}
  */
-export const setNotificationSettings = createRestHandler<{
-  push: boolean;
-}>(
-  { schema: Joi.object({ push: Joi.boolean().required() }) },
+export const setNotificationSettings = createRestHandler<Partial<PushSettings>>(
+  { schema: settingsSchema },
   async ({ value, userId, stores, req, res }) => {
-    const appId = req.params.appId!;
-    const app = sendResultOr404(
-      res,
-      await stores.apps.getById(appId),
-      "App does not exist",
-    );
-    if (app === null) return;
+    const appId = req.params.appId;
+    if (appId != null) {
+      const app = sendResultOr404(
+        res,
+        await stores.apps.getById(appId),
+        "App does not exist",
+      );
+      if (app === null) return;
+    }
     const saved = sendResult(
       res,
-      await setPush(stores, userId, appId, value.push),
+      await setPushSettings(stores, userId, appId ?? allApps, value),
     );
     if (saved === null) return;
+    res.status(204).send();
+  },
+);
+
+/** The users you blocked: you get none of their notifications */
+export const listBlockedUsers = createRestHandler(
+  {},
+  async ({ userId, stores, res }) => {
+    const rows = sendResult(res, await stores.blockedUsers.of(userId));
+    if (rows === null) return;
+    const users = sendResult(
+      res,
+      await stores.users.getMany(rows.map((r) => r.blockedId)),
+    );
+    if (users === null) return;
+    res.send(
+      rows.flatMap((r) => {
+        const u = users.get(r.blockedId);
+        return u ? [publicUser(u)] : [];
+      }),
+    );
+  },
+);
+
+/**
+ * Block a user: their notifications to you are dropped, and they can't tell
+ * Request param is userId
+ */
+export const blockUser = createRestHandler(
+  {},
+  async ({ userId, stores, req, res }) => {
+    const blockedId = req.params.userId!;
+    if (blockedId === userId) {
+      res.status(400).send({ message: "You can't block yourself" });
+      return;
+    }
+    const user = sendResultOr404(
+      res,
+      await stores.users.getById(blockedId),
+      "User does not exist",
+    );
+    if (user === null) return;
+    const inserted = await stores.blockedUsers.insert({ userId, blockedId });
+    // Blocked already, maybe by a request at the same time
+    if (!inserted.success && inserted.error.type !== "DUPLICATE_VALUE") {
+      sendResult(res, inserted);
+      return;
+    }
+    res.status(204).send();
+  },
+);
+
+/**
+ * Unblock a user
+ * Request param is userId
+ */
+export const unblockUser = createRestHandler(
+  {},
+  async ({ userId, stores, req, res }) => {
+    const deleted = sendResult(
+      res,
+      await stores.blockedUsers.deleteOf(userId, {
+        blockedId: req.params.userId!,
+      }),
+    );
+    if (deleted === null) return;
     res.status(204).send();
   },
 );

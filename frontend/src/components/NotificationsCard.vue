@@ -6,6 +6,7 @@ import { AlertType, type Notification } from "@/types";
 import TrashIconSVG from "@/components/TrashIconSVG.vue";
 import AvatarInitials from "@/components/AvatarInitials.vue";
 import { externalAppUrl } from "@/utils";
+import { getHttpErrorMessage, http } from "@/http";
 
 const store = useStateStore();
 
@@ -52,6 +53,21 @@ async function hideNotification(notificationId: string): Promise<void> {
     store.addAlert(error);
   } else {
     store.addAlert(`Notification hidden!`, AlertType.SUCCESS);
+  }
+}
+
+/** Not yourself: your own notifications, e.g. from your other devices */
+const blockable = (n: Notification) => n.senderId !== store.info.id;
+
+async function block(n: Notification): Promise<void> {
+  try {
+    await http.put(`/notifications/blocked/${n.senderId}`);
+    store.addAlert(
+      `${sender(n)} blocked: you get none of their notifications. Unblock under Account.`,
+      AlertType.SUCCESS,
+    );
+  } catch (e) {
+    store.addAlert(getHttpErrorMessage(e));
   }
 }
 
@@ -109,6 +125,14 @@ async function hideAll(newest: Notification): Promise<void> {
             >Open App</a
           >
           <button
+            v-if="blockable(group[0])"
+            class="btn btn-ghost btn-xs"
+            :aria-label="`Block ${sender(group[0])}`"
+            @click="block(group[0])"
+          >
+            Block
+          </button>
+          <button
             class="btn btn-ghost btn-xs btn-square opacity-60 hover:text-error hover:opacity-100"
             @click="
               group.length > 1
@@ -145,6 +169,14 @@ async function hideAll(newest: Notification): Promise<void> {
               >
               <span v-else class="opacity-75">{{ n.message }}</span>
             </p>
+            <button
+              v-if="blockable(n) && n.senderId !== group[0].senderId"
+              class="btn btn-ghost btn-xs"
+              :aria-label="`Block ${sender(n)}`"
+              @click="block(n)"
+            >
+              Block
+            </button>
             <button
               class="btn btn-ghost btn-xs btn-square opacity-60 hover:text-error hover:opacity-100"
               @click="hideNotification(n.id)"
