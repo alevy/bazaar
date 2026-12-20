@@ -143,9 +143,7 @@ export function isToolToken(token: string): boolean {
   return token.startsWith(prefixes.access);
 }
 
-export function hashSecret(secret: string): string {
-  return createHash("sha256").update(secret).digest("hex");
-}
+export { hashSecret } from "../utils/secret-hash.ts";
 
 /** PKCE S256: the challenge `verifier` answers */
 export function s256(verifier: string): string {

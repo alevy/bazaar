@@ -9,6 +9,7 @@ import { useTestContextOnce, createAppDB } from "./helpers/context.ts";
 import type { ServerConfig } from "../types/config.ts";
 import type http from "http";
 import { bazaarDb } from "./helpers/bazaar-db.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 for (const { factory, name } of getDbCases()) {
   describe(name, () => {
@@ -49,8 +50,8 @@ for (const { factory, name } of getDbCases()) {
             id: "sess-1",
             appId,
             userId,
-            accessToken: "session-access-token",
-            refreshToken: "session-refresh-token",
+            accessTokenHash: hashSecret("session-access-token"),
+            refreshTokenHash: hashSecret("session-refresh-token"),
             scope: "read",
             userIp: "203.0.113.8",
           }),
@@ -60,8 +61,8 @@ for (const { factory, name } of getDbCases()) {
             id: "sess-other",
             appId,
             userId: otherUserId,
-            accessToken: "other-access-token",
-            refreshToken: "other-refresh-token",
+            accessTokenHash: hashSecret("other-access-token"),
+            refreshTokenHash: hashSecret("other-refresh-token"),
           }),
         );
         await createAppDB(dbs, getDbName(userId, appId), userId);
@@ -101,11 +102,12 @@ for (const { factory, name } of getDbCases()) {
           userIp: "203.0.113.8",
           appUrl: "http://localhost:8080",
         });
-        expect(res.body[0].accessToken).toBeUndefined();
-        expect(res.body[0].refreshToken).toBeUndefined();
-        expect(JSON.stringify(res.body)).not.toContain("session-access-token");
-        expect(JSON.stringify(res.body)).not.toContain("session-refresh-token");
-        expect(JSON.stringify(res.body)).not.toContain("other-access-token");
+        expect(res.body[0].accessTokenHash).toBeUndefined();
+        expect(res.body[0].refreshTokenHash).toBeUndefined();
+        const body = JSON.stringify(res.body);
+        expect(body).not.toContain(hashSecret("session-access-token"));
+        expect(body).not.toContain(hashSecret("session-refresh-token"));
+        expect(body).not.toContain(hashSecret("other-access-token"));
       });
 
       it("omits authorization code and PKCE fields", async () => {

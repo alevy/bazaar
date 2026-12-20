@@ -21,6 +21,7 @@ import {
 } from "../utils/file-url.ts";
 import { useTestContext, createAppDB } from "./helpers/context.ts";
 import { getDbCases } from "./helpers/db-cases.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 const HOUR = 60 * 60;
 
@@ -529,7 +530,7 @@ for (const { factory, name } of getDbCases()) {
             id: "s1",
             appId,
             userId: ownerId,
-            accessToken: "header-token",
+            accessTokenHash: hashSecret("header-token"),
             accessTokenExpiresAt: new Date(Date.now() + HOUR * 1000),
             scope: ["openid"],
           }),

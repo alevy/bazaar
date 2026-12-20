@@ -10,6 +10,7 @@ import { getPostgresDbFactory } from "../db/factory/postgres.ts";
 import { unwrap } from "../types/result.ts";
 import type { DBFactory } from "../db/factory/types.ts";
 import { bazaarDb } from "./helpers/bazaar-db.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 const ownerId = "test-owner-id";
 const appId = "test-app";
@@ -131,6 +132,73 @@ for (const t of testCases) {
           await dbs.bazaar.schema.describeTable(collectionNames.users),
         );
         expect(columns?.map((c) => c.name)).toContain("lastLogin");
+      });
+
+      it("hashes sessions' plain tokens and drops their columns", async () => {
+        const table = collectionNames.sessions;
+        unwrap(
+          await dbs.bazaar.schema.createTable(table, [
+            ...bazaarTableSchemas[table]!,
+            { name: "accessToken", type: "string", required: true },
+            { name: "refreshToken", type: "string" },
+          ]),
+        );
+        unwrap(
+          await dbs.bazaar.schema.createIndex(
+            table,
+            "accessToken",
+            ["accessToken"],
+            { unique: true },
+          ),
+        );
+        const row = (id: string, extra: Record<string, unknown>) =>
+          dbs.bazaar.insert(table, { id, appId: "a", userId: "u", ...extra });
+        const inAYear = new Date(Date.now() + 365 * 86_400_000);
+        const inADay = new Date(Date.now() + 86_400_000);
+        unwrap(
+          await row("s1", {
+            accessToken: "t1",
+            refreshToken: "r1",
+            accessTokenExpiresAt: inAYear,
+          }),
+        );
+        unwrap(
+          await row("s2", { accessToken: "t2", accessTokenExpiresAt: inADay }),
+        );
+        // Hashed by a run that stopped before dropping the columns
+        unwrap(
+          await row("s3", {
+            accessToken: "t3",
+            accessTokenHash: hashSecret("t3"),
+          }),
+        );
+
+        unwrap(await migrateBazaar(dbs.bazaar));
+        unwrap(await migrateBazaar(dbs.bazaar));
+
+        const columns = unwrap(await dbs.bazaar.schema.describeTable(table));
+        const names = columns?.map((c) => c.name);
+        expect(names).not.toContain("accessToken");
+        expect(names).not.toContain("refreshToken");
+        const rows = unwrap(
+          await dbs.bazaar.query<Record<string, unknown>>(table, {
+            orderBy: { id: "asc" },
+          }),
+        );
+        expect(
+          rows.map((r) => [r.accessTokenHash, r.refreshTokenHash]),
+        ).toEqual([
+          [hashSecret("t1"), hashSecret("r1")],
+          [hashSecret("t2"), null],
+          [hashSecret("t3"), null],
+        ]);
+        // A year's login ends within the idle time; a shorter one stays
+        const ends = rows.map((r) =>
+          new Date(r.accessTokenExpiresAt as string).getTime(),
+        );
+        expect(ends[0]).toBeLessThanOrEqual(Date.now() + 30 * 86_400_000);
+        expect(ends[0]).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+        expect(ends[1]).toBe(inADay.getTime());
       });
     });
 
@@ -324,8 +392,8 @@ for (const t of testCases) {
             id: "s1",
             appId: "app1",
             userId: "u1",
-            accessToken: "t1",
-            refreshToken: "r1",
+            accessTokenHash: hashSecret("t1"),
+            refreshTokenHash: hashSecret("r1"),
           }),
         );
         unwrap(
@@ -333,8 +401,8 @@ for (const t of testCases) {
             id: "s2",
             appId: "app1",
             userId: "u2",
-            accessToken: "t2",
-            refreshToken: "r2",
+            accessTokenHash: hashSecret("t2"),
+            refreshTokenHash: hashSecret("r2"),
           }),
         );
         unwrap(
@@ -342,8 +410,8 @@ for (const t of testCases) {
             id: "s3",
             appId: "app2",
             userId: "u1",
-            accessToken: "t3",
-            refreshToken: "r3",
+            accessTokenHash: hashSecret("t3"),
+            refreshTokenHash: hashSecret("r3"),
           }),
         );
 

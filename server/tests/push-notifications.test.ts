@@ -37,6 +37,7 @@ import { createAppDB, useTestContext } from "./helpers/context.ts";
 import { seedPrimaryTeam, seedUser } from "./helpers/seed.ts";
 import { unwrap } from "../types/result.ts";
 import type { ServerConfig } from "../types/config.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 const b = (s: string) => Buffer.from(s.replace(/\s/g, ""), "base64url");
 
@@ -974,7 +975,7 @@ for (const t of getDbCases()) {
             await ctx().stores.sessions.insert({
               appId,
               userId: recipientId,
-              accessToken: `at-${n}`,
+              accessTokenHash: hashSecret(`at-${n}`),
               accessTokenExpiresAt: new Date(Date.now() + 3600_000),
               scope: ["openid"],
             }),

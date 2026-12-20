@@ -240,8 +240,9 @@ export const bazaarTableSchemas: Record<string, ColumnDef[]> = {
   [n.sessions]: columns<SessionRecord>({
     appId: req("string"),
     userId: req("string"),
-    accessToken: req("string"),
-    refreshToken: opt("string"),
+    // opt: added to tables that had the plain tokens (migrate.ts hashes them)
+    accessTokenHash: opt("string"),
+    refreshTokenHash: opt("string"),
     accessTokenExpiresAt: opt("datetime"),
     refreshTokenExpiresAt: opt("datetime"),
     scope: opt("json"),
@@ -351,8 +352,8 @@ export const bazaarTableIndices: Record<string, IndexSpec[]> = {
     { name: "authorizationCode", columns: ["authorizationCode"] },
   ],
   [n.sessions]: [
-    { name: "accessToken", columns: ["accessToken"], unique: true },
-    { name: "refreshToken", columns: ["refreshToken"] },
+    { name: "accessTokenHash", columns: ["accessTokenHash"], unique: true },
+    { name: "refreshTokenHash", columns: ["refreshTokenHash"] },
     { name: "session", columns: ["appId", "userId"] },
     { name: "userId", columns: ["userId"] },
   ],

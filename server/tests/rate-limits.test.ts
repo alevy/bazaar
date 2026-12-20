@@ -22,6 +22,7 @@ import type { ApiCallback, BazaarSocket } from "../types/api.ts";
 import type { ServerConfig } from "../types/config.ts";
 import { errorsTotal } from "../metrics.ts";
 import { counted } from "./helpers/metrics.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 const me = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
@@ -82,9 +83,9 @@ for (const { factory, name } of getDbCases()) {
           await bazaarDb(dbs).insertOne(collectionNames.sessions, {
             userId: id,
             appId,
-            accessToken: `access-${id}`,
+            accessTokenHash: hashSecret(`access-${id}`),
             accessTokenExpiresAt: inAnHour,
-            refreshToken: `refresh-${id}`,
+            refreshTokenHash: hashSecret(`refresh-${id}`),
             refreshTokenExpiresAt: inAnHour,
             scope: "openid",
             created: new Date(),

@@ -10,6 +10,7 @@ import { useTestContextOnce } from "./helpers/context.ts";
 import type { ServerConfig } from "../types/config.ts";
 import type http from "http";
 import { bazaarDb } from "./helpers/bazaar-db.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 for (const { factory, name } of getDbCases()) {
   describe(name, () => {
@@ -379,6 +380,19 @@ for (const { factory, name } of getDbCases()) {
           expect(res.status).toBe(200);
           expect(res.body.access_token).toBeDefined();
           expect(res.body.refresh_token).toBeDefined();
+
+          // Stored as hashes only
+          const { access_token, refresh_token } = res.body;
+          const rows = (await ctx().serverConfig.stores.sessions.of(
+            userId,
+          )) as { success: true; value: Record<string, unknown>[] };
+          const row = rows.value.find(
+            (s) => s.accessTokenHash === hashSecret(access_token),
+          );
+          expect(row?.refreshTokenHash).toBe(hashSecret(refresh_token));
+          const stored = JSON.stringify(rows.value);
+          expect(stored).not.toContain(access_token);
+          expect(stored).not.toContain(refresh_token);
         });
 
         it("refuses an authorization code used before", async () => {
@@ -569,9 +583,9 @@ for (const { factory, name } of getDbCases()) {
           await dbs.stores.sessions.insert({
             userId: incompleteId,
             appId,
-            accessToken: "access-for-incomplete-user",
+            accessTokenHash: hashSecret("access-for-incomplete-user"),
             accessTokenExpiresAt: inTenMinutes,
-            refreshToken: refresh,
+            refreshTokenHash: hashSecret(refresh),
             refreshTokenExpiresAt: inTenMinutes,
             scope: "openid",
             created: new Date(),

@@ -32,6 +32,7 @@ import { err, unwrap } from "../../types/result.ts";
 import { getFsBlobStore } from "../../blob/fs.ts";
 import { rateLimitNames } from "../../limits/constants.ts";
 import { signFileToken } from "../../utils/file-url.ts";
+import { hashSecret } from "../../utils/secret-hash.ts";
 
 const REDIRECT = "http://127.0.0.1:53682/callback";
 const as = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -170,7 +171,7 @@ for (const { factory, name } of getDbCases()) {
           await ctx().stores.sessions.insert({
             userId,
             appId,
-            accessToken,
+            accessTokenHash: hashSecret(accessToken),
             accessTokenExpiresAt: expires,
             scope: [],
             created: new Date(),
@@ -589,6 +590,13 @@ for (const { factory, name } of getDbCases()) {
           for (const { s } of listening) {
             await vi.waitFor(() => expect(s.connected).toBe(false));
           }
+          await expect(socketFor(token, other)).rejects.toThrow();
+          if (how === "logged out everywhere") {
+            // The user's own app login ends too
+            await vi.waitFor(() => expect(own.connected).toBe(false));
+            expect(unwrap(await ctx().stores.sessions.of(userId))).toEqual([]);
+            return;
+          }
           const after = await emit(own, "v1:collection:insertOne", {
             collectionName: "diary",
             doc: { text: "after" },
@@ -598,7 +606,6 @@ for (const { factory, name } of getDbCases()) {
           // Its app tokens are gone, the user's own session isn't
           const left = unwrap(await ctx().stores.sessions.of(userId));
           expect(left.map((x) => x.toolGrantId ?? null)).toEqual([null]);
-          await expect(socketFor(token, other)).rejects.toThrow();
         },
       );
 
@@ -653,7 +660,7 @@ for (const { factory, name } of getDbCases()) {
           await ctx().stores.sessions.insert({
             userId,
             appId,
-            accessToken: late,
+            accessTokenHash: hashSecret(late),
             accessTokenExpiresAt: new Date(now + 600_000),
             scope: ["data:write"],
             created: new Date(),
@@ -796,7 +803,7 @@ for (const { factory, name } of getDbCases()) {
           await ctx().stores.sessions.insert({
             userId,
             appId,
-            accessToken: late,
+            accessTokenHash: hashSecret(late),
             accessTokenExpiresAt: new Date(Date.now() + 600_000),
             scope: ["data:write"],
             created: new Date(),
@@ -963,7 +970,9 @@ for (const { factory, name } of getDbCases()) {
             await ctx().stores.sessions.insert({
               userId,
               appId,
-              accessToken: `old-${randomBytes(8).toString("hex")}`,
+              accessTokenHash: hashSecret(
+                `old-${randomBytes(8).toString("hex")}`,
+              ),
               accessTokenExpiresAt: past,
               scope: ["data:read"],
               created: past,

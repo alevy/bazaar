@@ -448,7 +448,7 @@ export const toolAppToken = createRestHandler(
     const inserted = await stores.sessions.insert({
       userId,
       appId,
-      accessToken,
+      accessTokenHash: hashSecret(accessToken),
       accessTokenExpiresAt: new Date(expiresAt),
       scope: [write ? "data:write" : "data:read"],
       userIp: req.ip,

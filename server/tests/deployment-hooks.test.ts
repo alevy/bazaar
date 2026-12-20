@@ -9,6 +9,7 @@ import { getDbCases } from "./helpers/db-cases.ts";
 import { useTestContextOnce } from "./helpers/context.ts";
 import { bazaarDb } from "./helpers/bazaar-db.ts";
 import type { ServerConfig } from "../types/config.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 for (const { factory, name } of getDbCases()) {
   describe(`Deployment hooks - ${name}`, () => {
@@ -110,14 +111,12 @@ for (const { factory, name } of getDbCases()) {
           id: "s1",
           appId: "app1",
           userId: me,
-          accessToken: "token-s1",
+          accessTokenHash: hashSecret("token-s1"),
         }),
       );
       const res = await send("delete", "/sessions/s1");
       expect(res.status).toBe(200);
-      expect(revokes).toEqual([
-        { userId: me, appId: "app1", accessToken: "token-s1" },
-      ]);
+      expect(revokes).toEqual([{ userId: me, appId: "app1", sessionId: "s1" }]);
     });
   });
 }

@@ -61,11 +61,11 @@ export interface AuditLogConfig {
   auditDbName: string;
 }
 
-/** A user's sockets of an app, or only those of one of its tokens */
+/** A user's sockets of an app, or only those of one of its sessions */
 export interface RevokedSockets {
   userId: string;
   appId: string;
-  accessToken?: string;
+  sessionId?: string;
 }
 
 /** What a deployment adds to core's routes */

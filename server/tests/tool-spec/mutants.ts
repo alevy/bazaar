@@ -111,10 +111,22 @@ export const mutants: Mutant[] = [
     "const ended = { success: true as const, value: undefined };",
   ],
   [
-    "logging out everywhere leaves tools' sockets open",
+    "logging out everywhere leaves app sockets open",
     "controllers/users.ts",
-    "if (sendResult(res, await endAppTokens(config, userId)) === null) return;",
-    "",
+    "[...appIds].map((appId) => closeRevoked(config, { userId, appId })),",
+    "[],",
+  ],
+  [
+    "logging out everywhere keeps app logins",
+    "controllers/users.ts",
+    "if (sendResult(res, await stores.sessions.deleteOf(userId)) === null) {",
+    "if (false) {",
+  ],
+  [
+    "ending a grant's tokens ends the user's own app logins",
+    "tools/app-tokens.ts",
+    "filter: { toolGrantId: grantId },",
+    "filter: {},",
   ],
   [
     "revoking closes sockets on this server only",
@@ -129,16 +141,10 @@ export const mutants: Mutant[] = [
     "    id: { $in: [] },",
   ],
   [
-    "ending tools' tokens ends the user's own app logins",
-    "tools/app-tokens.ts",
-    "      s.toolGrantId != null && (apps == null || !reaches(apps, s.appId)),",
-    "      apps == null || !reaches(apps, s.appId),",
-  ],
-  [
     "an edit closes the sockets of apps still reached",
     "tools/app-tokens.ts",
-    "(apps == null || !reaches(apps, s.appId))",
-    "true",
+    "(s: SessionRecord) => apps == null || !reaches(apps, s.appId),",
+    "() => true,",
   ],
   [
     "the first event on a socket isn't checked",

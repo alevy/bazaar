@@ -14,8 +14,8 @@ export const listSessions = createRestHandler(
     const sessionInfos = await Promise.all(
       sessions.map(async (session) => {
         const {
-          accessToken: _accessToken,
-          refreshToken: _refreshToken,
+          accessTokenHash: _accessTokenHash,
+          refreshTokenHash: _refreshTokenHash,
           ...safe
         } = session;
 
@@ -63,7 +63,7 @@ export const deleteSessions = createRestHandler(
     await closeRevoked(config, {
       userId,
       appId: session.appId,
-      accessToken: session.accessToken,
+      sessionId,
     });
 
     res.status(200).send({ id: sessionId });

@@ -7,6 +7,8 @@ import { loggedOutMessage } from "../middleware/auth.ts";
 import { getDbCases } from "./helpers/db-cases.ts";
 import { useTestContextOnce } from "./helpers/context.ts";
 import type { ServerConfig } from "../types/config.ts";
+import { unwrap } from "../types/result.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 for (const { factory, name } of getDbCases()) {
   describe(name, () => {
@@ -58,6 +60,61 @@ for (const { factory, name } of getDbCases()) {
         // A new login works
         const again = await login("stolen@example.com");
         expect((await me(again)).status).toBe(200);
+      });
+
+      it("ends the user's app logins and stops their pushes", async () => {
+        const mine = await login("appowner@example.com");
+        const theirs = await login("appother@example.com");
+        const idOf = async (t: string) => (await me(t)).body.id as string;
+        const userIds = [await idOf(mine), await idOf(theirs)];
+        const { stores } = ctx();
+        for (const userId of userIds) {
+          for (const appId of ["app1", "app2"]) {
+            const s = unwrap(
+              await stores.sessions.insert({
+                userId,
+                appId,
+                accessTokenHash: hashSecret(`${userId}-${appId}`),
+                accessTokenExpiresAt: new Date(Date.now() + 60_000),
+              }),
+            );
+            unwrap(
+              await stores.pushSubscriptions.insert({
+                userId,
+                appId,
+                sessionId: s.id,
+                endpoint: `https://push.example/${userId}-${appId}`,
+                p256dh: "k",
+                auth: "a",
+                serverKey: "v",
+                createdAt: new Date(),
+              }),
+            );
+          }
+        }
+        const revoked: unknown[] = [];
+        const config = ctx().serverConfig as unknown as ServerConfig;
+        const before = config.disconnectRevoked;
+        config.disconnectRevoked = (r) => void revoked.push(r);
+
+        await request(httpServer)
+          .post("/api/v1/users/logout-everywhere")
+          .set("Authorization", `Bearer ${mine}`)
+          .expect(204);
+        config.disconnectRevoked = before;
+
+        const [me1, them] = userIds as [string, string];
+        expect(unwrap(await stores.sessions.of(me1))).toEqual([]);
+        expect(unwrap(await stores.pushSubscriptions.of(me1))).toEqual([]);
+        expect(unwrap(await stores.sessions.of(them))).toHaveLength(2);
+        expect(unwrap(await stores.pushSubscriptions.of(them))).toHaveLength(2);
+        expect(revoked).toEqual(
+          expect.arrayContaining([
+            { userId: me1, appId: "app1" },
+            { userId: me1, appId: "app2" },
+          ]),
+        );
+        expect(revoked).toHaveLength(2);
       });
 
       it("ends logins issued before token versions existed", async () => {

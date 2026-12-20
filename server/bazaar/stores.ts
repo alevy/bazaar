@@ -429,11 +429,11 @@ const defs = {
   sessions: {
     getById: sessions.getById,
     of: sessions.of,
-    /** What the access token grants. Tokens stay in their user's home */
-    byAccessToken: found(
-      async (ctx, accessToken: string): Lookup<SessionGrant> => {
+    /** What the access token with this hash grants. Tokens stay in their user's home */
+    byAccessTokenHash: found(
+      async (ctx, accessTokenHash: string): Lookup<SessionGrant> => {
         const session = await first(
-          ctx.local.sessions.getAll({ filter: { accessToken } }),
+          ctx.local.sessions.getAll({ filter: { accessTokenHash } }),
         );
         if (!session.success || session.value == null) return session;
         const { id, userId, appId, scope, accessTokenExpiresAt } =
@@ -450,10 +450,11 @@ const defs = {
       },
       { cacheMs: 60_000, missMs: 15_000 },
     ),
-    byRefreshToken: found(async (ctx, refreshToken: string) =>
-      first(ctx.local.sessions.getAll({ filter: { refreshToken } })),
+    byRefreshTokenHash: found(async (ctx, refreshTokenHash: string) =>
+      first(ctx.local.sessions.getAll({ filter: { refreshTokenHash } })),
     ),
     insert: sessions.insert,
+    update: sessions.update,
     delete: sessions.delete,
     deleteOf: sessions.deleteOf,
   },

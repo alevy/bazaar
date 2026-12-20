@@ -7,6 +7,8 @@ import type { Result } from "../../types/result.ts";
 import { ok, err } from "../../types/result.ts";
 import type { DbError } from "../../types/db-error.ts";
 import { withTables, type Tables } from "../../bazaar/schemas.ts";
+import { hashSecret } from "../../utils/secret-hash.ts";
+import { sessionIdleMs } from "../../oauth2/model.ts";
 
 /**
  * Returns the 7 default permission records seeded into every app CollectionDB.
@@ -80,6 +82,8 @@ export async function migrateBazaar(
       if (!added.success) return added;
     }
   }
+  const hashed = await hashSessionTokens(db);
+  if (!hashed.success) return hashed;
 
   for (const [name, indices] of Object.entries(tables.indices)) {
     for (const index of indices) {
@@ -91,6 +95,46 @@ export async function migrateBazaar(
       );
       if (!result.success) return err(tableError(name, result.error));
     }
+  }
+  return ok(undefined);
+}
+
+/**
+ * Sessions once kept their tokens in plain text (`accessToken`,
+ * `refreshToken`): store their hashes, then drop those columns. Each also
+ * ends within the idle time from now, as a new one would (it lasted 365
+ * days): a copy in an old backup dies unless used. Safe to stop and run
+ * again: a row is changed only while it has no hash.
+ */
+async function hashSessionTokens(db: TableDB): Promise<Result<void, DbError>> {
+  const table = collectionNames.sessions;
+  const described = await db.schema.describeTable(table);
+  if (!described.success) return described;
+  const plain = ["accessToken", "refreshToken"].filter((c) =>
+    (described.value ?? []).some((d) => d.name === c),
+  );
+  if (plain.length === 0) return ok(undefined);
+  const rows = await db.query<Record<string, unknown>>(table);
+  if (!rows.success) return rows;
+  const latest = Date.now() + sessionIdleMs(true);
+  for (const row of rows.value) {
+    if (row.accessTokenHash != null) continue;
+    const hashOf = (v: unknown) =>
+      typeof v === "string" && v !== "" ? hashSecret(v) : null;
+    const ends =
+      row.accessTokenExpiresAt == null
+        ? latest
+        : new Date(row.accessTokenExpiresAt as string | Date).getTime();
+    const updated = await db.update(table, row.id as string, {
+      accessTokenHash: hashOf(row.accessToken),
+      refreshTokenHash: hashOf(row.refreshToken),
+      accessTokenExpiresAt: new Date(Math.min(ends, latest)),
+    });
+    if (!updated.success) return err(tableError(table, updated.error));
+  }
+  for (const column of plain) {
+    const removed = await db.schema.removeColumn(table, column);
+    if (!removed.success) return err(tableError(table, removed.error));
   }
   return ok(undefined);
 }

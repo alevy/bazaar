@@ -3,7 +3,9 @@
 import debug from "debug";
 
 import { debugPrefix } from "../utils/names.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 import type { AppStore, AppAuthStore, SessionStore } from "../bazaar/types.ts";
+import type { SessionRecord } from "../types/db-records.ts";
 
 const debugOauth = debug(debugPrefix + "oauth");
 
@@ -36,11 +38,54 @@ interface OAuthToken {
   id?: string;
 }
 
-export const model = (stores: {
-  apps: AppStore;
-  appAuths: AppAuthStore;
-  sessions: SessionStore;
-}) => {
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Unused this long, an app login ends; each use starts it again */
+export function sessionIdleMs(prod: boolean): number {
+  return prod ? 30 * DAY_MS : DAY_MS;
+}
+
+/** How often a login in use is written, at most: daily in production */
+export const touchStepMs = (idleMs: number) => idleMs / 30;
+
+/**
+ * The login was just used: it ends `idleMs` from now, written once due
+ * (`touchStepMs`). A tool's app token never slides: it ends with its
+ * grant's short life.
+ */
+export function touchSession(
+  sessions: SessionStore,
+  session: Pick<
+    SessionRecord,
+    "id" | "userId" | "accessTokenExpiresAt" | "toolGrantId"
+  >,
+  idleMs: number,
+): Date | undefined {
+  if (session.toolGrantId != null || session.accessTokenExpiresAt == null) {
+    return undefined;
+  }
+  const now = Date.now();
+  const ends = new Date(session.accessTokenExpiresAt).getTime();
+  if (ends <= now || ends - now > idleMs - touchStepMs(idleMs)) {
+    return undefined;
+  }
+  const accessTokenExpiresAt = new Date(now + idleMs);
+  void sessions.update({
+    id: session.id,
+    userId: session.userId,
+    accessTokenExpiresAt,
+  });
+  return accessTokenExpiresAt;
+}
+
+export const model = (
+  stores: {
+    apps: AppStore;
+    appAuths: AppAuthStore;
+    sessions: SessionStore;
+  },
+  idleMs: number,
+) => {
   return {
     /**
      * Get an OAuth client object. We build it from the app's information. Return false if not found.
@@ -83,7 +128,7 @@ export const model = (stores: {
       client: OAuthClient,
       user: OAuthUser,
     ) => {
-      debugOauth("save auth code - user:", user, code);
+      debugOauth("save auth code - user:", user);
       const authsResult = await stores.appAuths.of(user.id, {
         filter: { appId: client.id },
       });
@@ -145,7 +190,7 @@ export const model = (stores: {
     getAuthorizationCode: async (authorizationCode: string) => {
       const authResult = await stores.appAuths.byCode(authorizationCode);
       if (!authResult.success) return false;
-      debugOauth("get auth code:", authorizationCode, authResult.value);
+      debugOauth("get auth code - user:", authResult.value?.userId);
       if (authResult.value != null) {
         const auth = authResult.value;
         return {
@@ -208,9 +253,12 @@ export const model = (stores: {
         userId: user.id,
         userIp: user.ip,
         appId: client.id,
-        accessToken: token.accessToken,
+        accessTokenHash: hashSecret(token.accessToken),
         accessTokenExpiresAt: token.accessTokenExpiresAt,
-        refreshToken: token.refreshToken,
+        refreshTokenHash:
+          token.refreshToken != null
+            ? hashSecret(token.refreshToken)
+            : undefined,
         refreshTokenExpiresAt: token.refreshTokenExpiresAt,
         scope: token.scope,
         created: new Date(),
@@ -234,17 +282,20 @@ export const model = (stores: {
      * Required for authentication
      */
     getAccessToken: async (accessToken: string) => {
-      debugOauth("get access token", accessToken);
       // Wherever it was issued
-      const sessionResult = await stores.sessions.byAccessToken(accessToken);
+      const sessionResult = await stores.sessions.byAccessTokenHash(
+        hashSecret(accessToken),
+      );
       if (!sessionResult.success || sessionResult.value == null) return false;
       const session = sessionResult.value;
+      const extended = touchSession(stores.sessions, session, idleMs);
       return {
         sessionId: session.id,
         user: { id: session.userId },
         client: { id: session.appId },
         accessToken,
-        accessTokenExpiresAt: new Date(session.accessTokenExpiresAt!),
+        accessTokenExpiresAt:
+          extended ?? new Date(session.accessTokenExpiresAt!),
         scope: session.scope!,
         // A tool's (controllers/tools.ts toolAppToken): checked on each use
         ...(session.toolGrantId != null && {
@@ -259,7 +310,7 @@ export const model = (stores: {
      * Required for authentication
      */
     verifyScope: async (token: { scope?: string }, scope: string) => {
-      debugOauth("verify token", token, scope);
+      debugOauth("verify scope", scope);
       if (!scope) {
         // No scope requested
         return true;
@@ -281,8 +332,9 @@ export const model = (stores: {
      * Required for refreshing a token
      */
     getRefreshToken: async (refreshToken: string) => {
-      debugOauth("get refresh token", refreshToken);
-      const sessionResult = await stores.sessions.byRefreshToken(refreshToken);
+      const sessionResult = await stores.sessions.byRefreshTokenHash(
+        hashSecret(refreshToken),
+      );
       if (!sessionResult.success) return false;
       if (sessionResult.value != null) {
         const session = sessionResult.value;
@@ -290,7 +342,7 @@ export const model = (stores: {
           id: session.id, // Used to simplify revokeToken
           user: { id: session.userId },
           client: { id: session.appId },
-          refreshToken: session.refreshToken!,
+          refreshToken,
           refreshTokenExpiresAt: new Date(session.refreshTokenExpiresAt!),
           scope: session.scope!,
         };

@@ -7,6 +7,7 @@ import type {
 import type OAuth2Server from "@node-oauth/oauth2-server";
 import { Request, Response } from "@node-oauth/oauth2-server";
 import { getErrorMessage } from "../errors/api.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 import {
   getProfileStatus,
   profileIncompleteBody,
@@ -133,7 +134,9 @@ async function grantUserId(
     if (typeof body.refresh_token !== "string" || body.refresh_token === "") {
       return null;
     }
-    const result = await stores.sessions.byRefreshToken(body.refresh_token);
+    const result = await stores.sessions.byRefreshTokenHash(
+      hashSecret(body.refresh_token),
+    );
     if (!result.success) return new Error(result.error.message);
     return result.value?.userId ?? null;
   }

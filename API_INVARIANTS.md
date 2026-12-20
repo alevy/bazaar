@@ -117,7 +117,8 @@ REST API only. No Socket.IO endpoints.
 
 ### Constraints
 
-- A dashboard JWT carries the user's `tokenVersion` (`ver`; none counts as 0). `POST /users/logout-everywhere` raises it, and a JWT with another version answers 401 `{ message: "Logged out. Log in again." }`. Checked on the user record `authenticate` already reads: no extra lookup. App tokens are separate (revoke the app authorization). There is no WorkOS unlink.
+- A dashboard JWT carries the user's `tokenVersion` (`ver`; none counts as 0). `POST /users/logout-everywhere` raises it, and a JWT with another version answers 401 `{ message: "Logged out. Log in again." }`. Checked on the user record `authenticate` already reads: no extra lookup. It also ends every app login (app tokens, their sockets on every server through `onRevoked`, their devices' push subscriptions) and every tool grant. There is no WorkOS unlink.
+- App tokens (`POST /oauth2/token`) are stored only as SHA-256 hashes (`sessions.accessTokenHash`, `refreshTokenHash`); sessions from before are hashed, and their plain columns dropped, when the server starts (`migrateBazaar`). An app login ends after 30 days unused (1 day outside production); each use (connecting, an SDK REST request, a socket staying open) extends it, written once a thirtieth of that has passed. A socket extends its login only while the session still exists: one that missed its revoke closes when next due. A tool's app token never extends.
 - `/auth/dev-login` is mounted only outside production mode or when `DEV_LOGIN_SECRET` is set (only ever on test deployments). Otherwise it returns 404.
 - When `DEV_LOGIN_SECRET` is set, `/auth/dev-login` returns 401 unless the `X-Dev-Login-Secret` header matches (constant-time comparison). This applies in every env. Anyone with the secret can log in as any email, creating the user if needed.
 - `/auth/config` returns `workos` when WorkOS is configured, otherwise `dev` only when dev-login works without a secret, otherwise `none` (the dashboard then shows no login form). Empty `WORKOS_*` / `DEV_LOGIN_SECRET` values count as unset.
@@ -156,7 +157,7 @@ A profile is complete when the user has a non-empty handle and name (`isProfileC
 - An app token a tool swapped for (`toolGrantId` on its session) is checked against its grant on connecting (the grant in use, with a data scope, reaching the app, the user managing it), on a socket's first event and then at most every 5 s; failing: refused "The tool's connection ended" and the socket closes. A store error is no refusal: `Unspecified` "Internal error", the socket stays, and one that connects may try again. Ending a grant (revoked in the dashboard or by RFC 7009, its refresh token reused, logging out everywhere) deletes its app tokens and closes their sockets, on other servers through `onRevoked`; editing its apps does so for those of apps it no longer reaches. It reaches only the events in `toolEvents` (`server/tools/events.ts`): an app's data, tables, files' metadata, permissions, links, granted permissions, groups, users, orgs and teams; others (email, notifications, push, contacts, the market): `NoPermission` "Tool tokens can't call <event>". With `data:read` only, `write` events: `NoPermission` "This tool may only read data: <event> needs data:write". A `v1:permissions:create` that notifies: `NoPermission` "Tool tokens can't send notifications: share without one", and nothing is shared. What a tool shared (permissions, links) stays when its grant ends. Files' contents go over SDK REST by the same scopes: `data:read` downloads, `data:write` also uploads and replaces (else 403 `NoPermission` "This tool may only read data: uploading files needs data:write"). There the grant is checked on every request; failing: 401 "The tool's connection ended", or 500 "Internal error" on a store error
 - Tool clients are built in (`toolClients`, `server/tools/index.ts`): `bzr-cli`, which receives codes only at loopback `http://127.0.0.1|localhost|[::1]:<any port>/<any path>` (RFC 8252). An unknown client or another redirect URI: 400, never a redirect. PKCE S256 only; scopes `apps:read`, `apps:write`, `data:read`, `data:write`; `resource`, when given, must be the server's URL
 - A code lasts 60 s and works once, with its verifier and exact `redirect_uri`. Access tokens last 1 h. A refresh rotates both tokens; an unused refresh token dies after 30 days, and a grant after 90 days however often refreshed. An earlier refresh token used again ends the grant (a copy leaked). Only SHA-256 hashes of codes and tokens are stored (`tool_grants`)
-- `POST /users/logout-everywhere` ends every tool grant too. Audit rows of what a tool did, over REST or a socket, carry `metadata.toolGrantId`
+- `POST /users/logout-everywhere` ends every tool grant and app login too. Audit rows of what a tool did, over REST or a socket, carry `metadata.toolGrantId`
 - `GET /app_authorizations/` omits `authorizationCode`, `codeChallenge`, and `codeChallengeMethod`. It includes the app's `appIconUrl` (listing icon, listed or not; icons are public) and `lastUsedAt`: the user's latest API call through the app, from their own `api_usage` (`lastAt`; rows from before it count from the start of their month), absent without calls
 
 ### Socket refusals
@@ -168,7 +169,7 @@ A profile is complete when the user has a non-empty handle and name (`isProfileC
 - No endpoint to delete an account
 - No endpoint to change email address
 - No endpoint to refresh or revoke a JWT. A server remembers a JWT it verified until it expires (`middleware/auth.ts`); the user lookup still runs on every request
-- `POST /oauth2/token` accepts the refresh-token grant, but the SDK never uses it (production access tokens last 365 days)
+- `POST /oauth2/token` accepts the refresh-token grant, but the SDK never uses it (an app login in use doesn't end)
 - Lookups by user ID (`GET /users/:userId`, `v1:users:get` with `userId`, contact lists, team member lists, email recipients) still return users who have not finished onboarding, with an empty handle or name. IDs only come from existing relationships, and hiding them could break apps that resolve stored IDs
 
 ---
@@ -563,7 +564,7 @@ A new DB's grants (`<owner>`: its owner):
 | `GET` | `/users/` | JWT | Get current user's own profile |
 | `PUT` | `/users/` | JWT | Update current user's name |
 | `GET` | `/users/:userId` | JWT | Get another user's profile |
-| `POST` | `/users/logout-everywhere` | JWT | Log out everywhere: every dashboard login issued so far, this one included, answers 401 from now on. 204 |
+| `POST` | `/users/logout-everywhere` | JWT | Log out everywhere: every dashboard login issued so far, this one included, answers 401 from now on; every app login and tool grant ends. 204 |
 | `POST` | `/users/find` | JWT | Search for users by handle or email |
 | `GET` | `/users/api-usage` | JWT | Your API calls and downloaded file bytes in `?month=YYYY-MM` (default this month), per app and app DB (`count`, `downloadBytes`), your allowance, your monthly download limit (`downloadLimitBytes`), and every month's totals. The month's and this month's `downloadBytes` include bytes not yet flushed; the per-app ones don't |
 
@@ -867,7 +868,7 @@ Each recipient counts against the email rate limit (100 per hour, 300 per day, p
 - `GET /databases/:databaseName` sends one standalone SQLite file (`application/vnd.sqlite3`, attachment `{databaseName}.db`): a consistent copy with every collection, table and reserved collection, without the triggers that call `_bzr_notify`, so plain SQLite tools can write to it. A missing DB: 404. A backend that doesn't keep DBs as SQLite files (mock, Postgres): 500 "This server can't export databases"
 - Org admins CAN list and export the DBs of the org's primary team and sub-teams (`/organizations/:orgId/databases`, same file), the one access to an org-owned DB outside `_permissions`. Not its apps' teams' DBs (app DBs): 400 "This database isn't the organization's", as for any DB another owner holds. Not an org admin: 403 "Not an admin of this organization". The list adds `teamId` and `teamName` to what `GET /databases/` gives
 - User CANNOT see or terminate other users' sessions
-- `GET /sessions/` omits `accessToken` and `refreshToken`, and includes `appUrl` (the app's registered `url`) when the app still exists
+- `GET /sessions/` omits `accessTokenHash` and `refreshTokenHash`, and includes `appUrl` (the app's registered `url`) when the app still exists
 
 ### Gaps
 

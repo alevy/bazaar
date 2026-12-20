@@ -312,13 +312,13 @@ export interface AppAuthRecord {
   expiresAt?: Date | null;
 }
 
-/** sessions: {id, appId, userId, accessToken} */
+/** sessions: an app login. Tokens are never stored, only their SHA-256 */
 export interface SessionRecord {
   id: string;
   appId: string;
   userId: string;
-  accessToken: string;
-  refreshToken?: string;
+  accessTokenHash: string;
+  refreshTokenHash?: string;
   accessTokenExpiresAt?: Date;
   refreshTokenExpiresAt?: Date;
   scope?: string[];

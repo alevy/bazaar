@@ -10,6 +10,7 @@ import { useTestContextOnce } from "./helpers/context.ts";
 import type { ServerConfig } from "../types/config.ts";
 import { bazaarDb } from "./helpers/bazaar-db.ts";
 import { emailKey } from "../utils/email-key.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 for (const { factory, name } of getDbCases()) {
   describe(name, () => {
@@ -65,9 +66,9 @@ for (const { factory, name } of getDbCases()) {
           await bazaarDb(dbs).insertOne(collectionNames.sessions, {
             userId,
             appId,
-            accessToken: `access-${userId}`,
+            accessTokenHash: hashSecret(`access-${userId}`),
             accessTokenExpiresAt: inAnHour,
-            refreshToken: `refresh-${userId}`,
+            refreshTokenHash: hashSecret(`refresh-${userId}`),
             refreshTokenExpiresAt: inAnHour,
             scope: "openid",
             created: new Date(),

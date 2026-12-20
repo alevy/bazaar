@@ -16,6 +16,7 @@ import { maxFilterTerms } from "../db/filter/filter.ts";
 import { unwrap } from "../types/result.ts";
 import { server } from "../server.ts";
 import type { ServerConfig } from "../types/config.ts";
+import { hashSecret } from "../utils/secret-hash.ts";
 
 vi.mock("../audit/retention.ts", () => ({
   resolveAuditRetention: async () => ({
@@ -80,9 +81,9 @@ for (const { factory, name } of getDbCases()) {
         await bazaarDb(dbs).insertOne(collectionNames.sessions, {
           userId: me,
           appId,
-          accessToken: "token-live",
+          accessTokenHash: hashSecret("token-live"),
           accessTokenExpiresAt: inAnHour,
-          refreshToken: "refresh-live",
+          refreshTokenHash: hashSecret("refresh-live"),
           refreshTokenExpiresAt: inAnHour,
           scope: "openid",
           created: new Date(),
