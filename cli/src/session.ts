@@ -21,6 +21,8 @@ import { join } from "node:path";
 
 export const CLIENT_ID = "bzr-cli";
 const SCOPE = "apps:read apps:write";
+/** `bzr mcp`'s: also app data and sharing (`data:write`, reading too), for the MCP tools */
+export const MCP_SCOPE = "apps:read apps:write data:write";
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 
 /** A failure the user can act on: printed without a stack, exit `code` */
@@ -39,6 +41,8 @@ export interface Tokens {
   refreshToken: string;
   /** ms since epoch */
   expiresAt: number;
+  /** What the grant allows, space-separated (older logins: unknown) */
+  scope?: string;
 }
 
 interface Metadata {
@@ -48,7 +52,8 @@ interface Metadata {
   revocation_endpoint: string;
 }
 
-function configDir(): string {
+/** Where the login is kept */
+export function configDir(): string {
   return join(
     process.env.XDG_CONFIG_HOME != null && process.env.XDG_CONFIG_HOME !== ""
       ? process.env.XDG_CONFIG_HOME
@@ -152,6 +157,7 @@ async function tokenRequest(
     accessToken: body.access_token,
     refreshToken: body.refresh_token as string,
     expiresAt: Date.now() + Number(body.expires_in) * 1000,
+    ...(typeof body.scope === "string" && { scope: body.scope }),
   };
 }
 
@@ -234,7 +240,14 @@ function receiveCode(state: string): Promise<{
  */
 export async function login(
   server: string,
-  opts: { browser: boolean; print: (line: string) => void },
+  opts: {
+    browser: boolean;
+    print: (line: string) => void;
+    /** The consent page, as soon as it's known (`bzr mcp`) */
+    onUrl?: (url: string) => void;
+    /** What to ask for; default reading and managing apps */
+    scope?: string;
+  },
 ): Promise<string> {
   const meta = await metadata(server);
   const state = randomBytes(16).toString("base64url");
@@ -246,7 +259,7 @@ export async function login(
     client_id: CLIENT_ID,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: SCOPE,
+    scope: opts.scope ?? SCOPE,
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -255,6 +268,7 @@ export async function login(
     url.searchParams.set(k, v);
   }
   opts.print(`Open this page to connect the CLI to your account:\n${url.href}`);
+  opts.onUrl?.(url.href);
   if (opts.browser) openBrowser(url.href);
   const got = await code;
   // Swap the code where it was issued (the state proves it's our login)
@@ -309,9 +323,16 @@ const notLoggedIn = () =>
  * ends the grant (calls run in parallel, e.g. whoami)
  */
 let refreshing: Promise<Tokens> | undefined;
-const refreshOnce = (tokens: Tokens) => (refreshing ??= refresh(tokens));
+const refreshOnce = (tokens: Tokens) =>
+  (refreshing ??= refresh(tokens).finally(() => {
+    // Long runs (`bzr mcp`) refresh again when the next token runs out
+    refreshing = undefined;
+  }));
 
 async function refresh(tokens: Tokens): Promise<Tokens> {
+  // Refreshed meanwhile: its refresh token is spent, use what replaced it
+  const now = await read();
+  if (now != null && now.refreshToken !== tokens.refreshToken) return now;
   try {
     const next = await tokenRequest(await metadata(tokens.issuer), {
       grant_type: "refresh_token",
@@ -326,6 +347,27 @@ async function refresh(tokens: Tokens): Promise<Tokens> {
     }
     throw e;
   }
+}
+
+/** The logged-in server and a fresh access token, if logged in */
+export async function accessToken(): Promise<
+  { issuer: string; accessToken: string; scopes: string[] } | undefined
+> {
+  let tokens = await read();
+  if (tokens == null) return undefined;
+  if (tokens.expiresAt - 30_000 < Date.now()) {
+    try {
+      tokens = await refreshOnce(tokens);
+    } catch (e) {
+      if (e instanceof CliError && e.code === 4) return undefined;
+      throw e;
+    }
+  }
+  return {
+    issuer: tokens.issuer,
+    accessToken: tokens.accessToken,
+    scopes: (tokens.scope ?? "").split(" ").filter((x) => x !== ""),
+  };
 }
 
 /** A REST call to `/api/v1`, as the logged-in user */

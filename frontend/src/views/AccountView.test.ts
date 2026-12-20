@@ -13,6 +13,7 @@ vi.mock("@/http", () => ({
     delete: vi.fn(),
     defaults: { headers: { common: {} } },
   },
+  apiUrl: () => "http://localhost:3377",
   getHttpErrorMessage: (e: unknown) =>
     e instanceof Error ? e.message : "error",
 }));

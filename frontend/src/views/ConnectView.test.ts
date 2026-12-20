@@ -99,6 +99,39 @@ describe("ConnectView", () => {
     expect(text).toContain("Create, change and delete your apps");
   });
 
+  it("names the host a client that describes itself is on (CIMD)", async () => {
+    await open();
+    expect(host.textContent).not.toContain("Described by");
+    app.unmount();
+    host.remove();
+    httpGet.mockImplementation(async (url: string) =>
+      url === "/apps"
+        ? { data: APPS }
+        : {
+            data: {
+              id: "https://claude.ai/oauth/mcp-client.json",
+              name: "Claude",
+              host: "claude.ai",
+            },
+          },
+    );
+    setActivePinia(createPinia());
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/connect", component: ConnectView }],
+    });
+    await router.push(`/connect?${QUERY}`);
+    host = document.createElement("div");
+    document.body.append(host);
+    app = createApp(RouterView);
+    app.use(router);
+    app.mount(host);
+    await flush();
+    const text = (host.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toContain("Connect Claude");
+    expect(text).toContain("Described by claude.ai, running on 127.0.0.1:5000");
+  });
+
   it("Allow sends the OAuth parameters and follows the server's redirect", async () => {
     const location = await open();
     button("Allow").click();
@@ -210,6 +243,17 @@ describe("ConnectView", () => {
     button("Cancel").click();
     await flush();
     expect(httpPost.mock.calls[0]![1]).toMatchObject({ deny: true });
+  });
+
+  it("shows the server's refusal as is, and doesn't go back to the client", async () => {
+    const message =
+      "Your account is on https://b.example, not https://a.example/mcp. Set the tool up with https://b.example/mcp (MCP clients) or https://b.example.";
+    const location = await open();
+    httpPost.mockRejectedValueOnce(new Error(message));
+    button("Allow").click();
+    await flush();
+    expect(host.textContent).toContain(message);
+    expect(location.href).toBe("");
   });
 
   it("shows why it can't connect an unknown client", async () => {

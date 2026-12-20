@@ -2,7 +2,7 @@
 import BaseCard from "@/components/BaseCard.vue";
 import ToolAppChoice from "@/components/ToolAppChoice.vue";
 import TrashIconSVG from "@/components/TrashIconSVG.vue";
-import { getHttpErrorMessage, http } from "@/http";
+import { apiUrl, getHttpErrorMessage, http } from "@/http";
 import { useStateStore } from "@/stores/state";
 import { formatDate } from "@/utils";
 import {
@@ -25,6 +25,11 @@ interface ToolGrant {
 }
 
 const store = useStateStore();
+/**
+ * Where MCP clients connect: this account's own server. A deployment may run
+ * several, each with its own accounts, and a client doesn't follow `iss`.
+ */
+const mcpUrl = `${apiUrl()}/mcp`;
 const grants = ref<ToolGrant[] | null>(null);
 const apps = ref<{ id: string; name: string }[]>([]);
 
@@ -138,6 +143,10 @@ async function revoke(id: string) {
     </template>
     <p v-else-if="grants" class="text-sm opacity-60">
       None. Tools like the Bazaar CLI ask here before they can act for you.
+    </p>
+    <p class="mt-3 text-xs opacity-60">
+      MCP URL, for Claude and other MCP clients:
+      <span class="font-mono break-all select-all">{{ mcpUrl }}</span>
     </p>
   </BaseCard>
 </template>

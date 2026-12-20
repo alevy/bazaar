@@ -13,6 +13,7 @@ import {
   logout,
   serverUrl,
 } from "./session.ts";
+import { runMcp } from "./mcp.ts";
 
 export const usage = `bzr: Bazaar from the terminal
 
@@ -25,8 +26,10 @@ export const usage = `bzr: Bazaar from the terminal
   bzr apps update <id> [--name <name>] [--url <app url>]
                   [--add-redirect-uri <uri>]... [--remove-redirect-uri <uri>]...
   bzr apps delete <id> --yes
+  bzr mcp [--server <url>] [--dev]            the Bazaar tools for an MCP client (stdio)
   bzr mock [options]                          start the mock server (bzr mock -h)
 
+  --dev           bzr mcp: the tools on a mock of their own, with test people
   --server <url>  the Bazaar server to log in to (https if no scheme); default
                   BAZAAR_URL, else ${defaultServer ?? "none"}. It may hand you to your
                   account's server, which login prints. One login at a time.
@@ -99,6 +102,7 @@ async function run(argv: string[], print: Print): Promise<number> {
       "add-redirect-uri": { type: "string", multiple: true },
       "remove-redirect-uri": { type: "string", multiple: true },
       yes: { type: "boolean" },
+      dev: { type: "boolean" },
     },
   });
   const [command, sub, id] = positionals;
@@ -111,8 +115,8 @@ async function run(argv: string[], print: Print): Promise<number> {
     if (json) print(JSON.stringify(value, null, 2));
     else human();
   };
-  if (o.server != null && command !== "login") {
-    throw new CliError("--server is for bzr login", 2);
+  if (o.server != null && command !== "login" && command !== "mcp") {
+    throw new CliError("--server is for bzr login and bzr mcp", 2);
   }
 
   switch (command) {
@@ -144,6 +148,10 @@ async function run(argv: string[], print: Print): Promise<number> {
     }
     case "apps":
       return apps(sub, id, o, out, print);
+    case "mcp":
+      // Serves until the MCP client closes stdin
+      await runMcp({ dev: o.dev === true, server: o.server });
+      return 0;
     default:
       throw new CliError(`Unknown command: ${command}\n\n${usage}`, 2);
   }

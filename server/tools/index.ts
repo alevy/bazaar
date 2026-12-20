@@ -1,5 +1,5 @@
 /**
- * Tool grants: what a user lets a tool (the CLI; later MCP clients) do with
+ * Tool grants: what a user lets a tool (the CLI, MCP clients) do with
  * their account, through OAuth 2.1 (authorization code + PKCE, rotating
  * refresh tokens). A tool token reaches only the REST routes that name one
  * of its scopes (`authenticate(config, { tool })`), and only the apps the
@@ -10,6 +10,12 @@
  * are stored.
  */
 import { createHash, randomBytes } from "node:crypto";
+import {
+  clientFromMetadata,
+  loopback,
+  metadataUrl,
+  redirectsTo,
+} from "./cimd.ts";
 
 /** What a tool may be allowed: REST routes (apps), socket events and files (data) */
 export const toolScopes = [
@@ -73,34 +79,59 @@ export interface ToolClient {
   name: string;
   /** Whether the client may receive codes at `uri` */
   redirects: (uri: URL) => boolean;
+  /**
+   * A client that describes itself (CIMD, cimd.ts): the host its client ID,
+   * and so its metadata document, is on. Its name is that host's word.
+   */
+  host?: string;
 }
 
-/** RFC 8252 loopback redirect: any port, any path, plain http */
-function loopback(uri: URL): boolean {
-  return (
-    uri.protocol === "http:" &&
-    ["127.0.0.1", "localhost", "[::1]"].includes(uri.hostname) &&
-    uri.username === "" &&
-    uri.password === "" &&
-    uri.hash === ""
-  );
-}
-
-/** The tools that may ask for a grant */
+/** The tools built in */
 export const toolClients: Record<string, ToolClient> = {
   "bzr-cli": { id: "bzr-cli", name: "Bazaar CLI", redirects: loopback },
 };
 
+/** A client of this server: a built-in one, or one its metadata document describes */
+export async function knownClient(
+  clientId: unknown,
+): Promise<{ client: ToolClient } | { error: string }> {
+  if (typeof clientId !== "string") return { error: "Unknown client_id" };
+  if (Object.hasOwn(toolClients, clientId)) {
+    return { client: toolClients[clientId]! };
+  }
+  if (metadataUrl(clientId) == null) return { error: "Unknown client_id" };
+  const found = await clientFromMetadata(clientId);
+  if ("error" in found) return found;
+  const c = found.client;
+  return {
+    client: {
+      id: c.id,
+      name: c.name,
+      host: c.host,
+      redirects: (uri) => redirectsTo(c, uri),
+    },
+  };
+}
+
+/** Whether `clientId` may be a client's, without fetching anything (token endpoint: the grant holds the one checked) */
+export function clientIdForm(clientId: string): boolean {
+  return Object.hasOwn(toolClients, clientId) || metadataUrl(clientId) != null;
+}
+
+/** What Connected tools calls a grant's client: its name, or its client ID's host */
+export function clientLabel(clientId: string): string {
+  if (Object.hasOwn(toolClients, clientId)) return toolClients[clientId]!.name;
+  return metadataUrl(clientId)?.host ?? clientId;
+}
+
 /** The client `clientId` with `redirectUri` allowed, or why not */
-export function toolClient(
+export async function toolClient(
   clientId: unknown,
   redirectUri: unknown,
-): { client: ToolClient } | { error: string } {
-  const client =
-    typeof clientId === "string" && Object.hasOwn(toolClients, clientId)
-      ? toolClients[clientId]
-      : undefined;
-  if (client == null) return { error: "Unknown client_id" };
+): Promise<{ client: ToolClient } | { error: string }> {
+  const found = await knownClient(clientId);
+  if ("error" in found) return found;
+  const { client } = found;
   let uri: URL | undefined;
   try {
     uri = typeof redirectUri === "string" ? new URL(redirectUri) : undefined;

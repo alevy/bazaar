@@ -46,8 +46,10 @@
   "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
+    "@bzr/bazaar-mcp": "workspace:*",
     "@bzr/bazaar-types": "workspace:*",
     "@getbrevo/brevo": "5.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@node-oauth/oauth2-server": "^5.3.1",
     "@workos-inc/node": "^9.3.1",
     "async-mutex": "^0.5.0",

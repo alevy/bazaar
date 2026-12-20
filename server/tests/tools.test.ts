@@ -237,9 +237,12 @@ for (const { factory, name } of getDbCases()) {
             message: "redirect_uri is not allowed for Bazaar CLI",
           });
         }
-        const client = await request(httpServer).get(
-          `/api/v1/tools/clients/bzr-cli?redirect_uri=${encodeURIComponent(REDIRECT)}`,
-        );
+        const clientUrl = `/api/v1/tools/clients/bzr-cli?redirect_uri=${encodeURIComponent(REDIRECT)}`;
+        // Logged in only: describing a client may fetch its document
+        expect((await request(httpServer).get(clientUrl)).status).toBe(401);
+        const client = await request(httpServer)
+          .get(clientUrl)
+          .set("Authorization", `Bearer ${jwt}`);
         expect(client.body).toEqual({ id: "bzr-cli", name: "Bazaar CLI" });
 
         expect((await consent(jwt)).get("error")).toBe("invalid_request");
@@ -255,11 +258,16 @@ for (const { factory, name } of getDbCases()) {
         });
         expect(scope.get("error")).toBe("invalid_scope");
         expect(scope.get("code")).toBeNull();
-        const target = await consent(jwt, {
+        // Another server's tool: told on the consent page, not to the client
+        const target = await authorize(jwt, {
           code_challenge: challenge,
           resource: "https://other.example",
         });
-        expect(target.get("error")).toBe("invalid_target");
+        expect(target.status).toBe(400);
+        expect(target.body.message).toMatch(
+          /^Your account is on http:\/\/\S+, not https:\/\/other\.example\. Set the tool up with http:\/\/\S+\/mcp \(MCP clients\)/,
+        );
+        expect(target.body.redirectURL).toBeUndefined();
         const denied = await consent(jwt, { deny: true });
         expect(denied.get("error")).toBe("access_denied");
         expect(denied.get("state")).toBe("s1");
@@ -459,6 +467,7 @@ for (const { factory, name } of getDbCases()) {
           token_endpoint: `${issuer}/api/v1/tools/token`,
           revocation_endpoint: `${issuer}/api/v1/tools/revoke`,
           code_challenge_methods_supported: ["S256"],
+          client_id_metadata_document_supported: true,
           scopes_supported: [
             "apps:read",
             "apps:write",
@@ -467,6 +476,7 @@ for (const { factory, name } of getDbCases()) {
           ],
           authorization_response_iss_parameter_supported: true,
         });
+        expect(res.body.registration_endpoint).toBeUndefined();
       });
 
       it("names itself in each consent answer (RFC 9207 iss)", async () => {

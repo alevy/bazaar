@@ -17,7 +17,6 @@ import {
 export const toolRouter = (config: ServerConfig): express.Router => {
   const router = express.Router();
   // The tool's side: no login, the code, verifier or token is the proof
-  router.get("/clients/:clientId", getToolClient());
   router.post("/token", toolToken(config));
   router.post("/revoke", revokeToolToken(config));
   // A tool with a data scope swaps its token for an app token
@@ -28,6 +27,8 @@ export const toolRouter = (config: ServerConfig): express.Router => {
   );
   // The user's side, from the dashboard (tool tokens refused)
   const auth = authenticate(config);
+  // Logged in: describing a client may fetch its metadata document
+  router.get("/clients/:clientId", auth, getToolClient(config));
   router.post("/authorize", auth, authorizeTool(config));
   router.get("/grants", auth, listToolGrants(config));
   router.patch("/grants/:grantId", auth, updateToolGrant(config));

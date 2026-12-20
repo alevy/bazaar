@@ -102,6 +102,19 @@ bzr help                                         # every command
 - `login` takes the server from `--server`, else `BAZAAR_URL`, else the one the package was built with (`bzr help` shows it); a host alone means https. Your own server: `bzr login --server your-bazaar.example`. That server may hand you to the one your account lives on (its `iss`): the CLI then calls that one, and `login` and `whoami` print it. One login at a time: logging in again replaces it (and ends the old access); every other command uses that server. Tokens are kept in `~/.config/bazaar/credentials.json` (only you can read it) and refreshed on their own; after 90 days, log in again.
 - Output is JSON when it isn't a terminal, or with `--json`. Exit codes: 0 done, 1 failed, 2 wrong usage, 4 not logged in.
 
+## Bazaar's tools for Claude and other MCP clients
+
+`bzr mcp` serves Bazaar's tools to an MCP client on your computer, over stdio: your apps, their data, sharing and groups, as you. For Claude Code:
+
+```bash
+claude mcp add bazaar -- npx -y @bzr/bazaar-cli mcp
+claude mcp add bazaar-dev -- npx -y @bzr/bazaar-cli mcp --dev
+```
+
+- The tools use the CLI's login. Ask Claude to connect to Bazaar (its `bazaar_connect` tool): it opens the same consent page as `bzr login`, also asking for your apps' data, and that login is then the CLI's too. `--server` says where to log in when you aren't.
+- `--dev` runs the tools on a mock of their own, with test people to log in as, for trying an app on this computer before it goes live.
+- A client that speaks MCP over HTTP can use the server's `/mcp` instead (e.g. `claude mcp add --transport http bazaar https://<your Bazaar>/mcp`): it identifies itself (with a client ID metadata document) and logs in by itself.
+
 ## License
 
 See `LICENSE` (FSL-1.1-ALv2).

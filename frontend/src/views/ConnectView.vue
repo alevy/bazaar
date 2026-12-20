@@ -39,6 +39,8 @@ const query = Object.fromEntries(
 ) as Record<string, string>;
 
 const clientName = ref("");
+/** A client that describes itself (CIMD): the host its description is on */
+const clientHost = ref<string | undefined>();
 const error = ref("");
 const busy = ref(false);
 
@@ -82,6 +84,8 @@ void (async () => {
       { params: { redirect_uri: query.redirect_uri } },
     );
     clientName.value = res.data.name;
+    clientHost.value =
+      typeof res.data.host === "string" ? res.data.host : undefined;
   } catch (e) {
     error.value = getHttpErrorMessage(e);
   }
@@ -130,7 +134,11 @@ async function answer(allow: boolean) {
           Connect {{ clientName }}
         </h1>
         <p class="-mt-1.5 text-sm text-muted">
-          Running on
+          <template v-if="clientHost"
+            >Described by
+            <span class="font-mono text-strong">{{ clientHost }}</span>,
+            running</template
+          ><template v-else>Running</template> on
           <span class="font-mono text-strong">{{ redirectHost }}</span>. Allow
           only if you just started it.
         </p>

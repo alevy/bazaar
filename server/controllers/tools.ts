@@ -25,8 +25,9 @@ import {
   toolDataMessage,
   pkcePattern,
   s256,
+  clientIdForm,
+  clientLabel,
   toolClient,
-  toolClients,
   toolScopes,
 } from "../tools/index.ts";
 import { inUse, managesAppId } from "../tools/grant-check.ts";
@@ -44,16 +45,24 @@ export function serverUrl(config: ServerConfig, req: Request): string {
 const str = (v: unknown): string | undefined =>
   typeof v === "string" && v !== "" ? v : undefined;
 
+/** The MCP endpoint (mcp.ts): tool tokens may be for it too (RFC 8707 `resource`) */
+export const mcpPath = "/mcp";
+
 /** The client's name, if it may receive codes at `redirect_uri` (consent page) */
 export const getToolClient =
-  () =>
-  (req: Request, res: Response): void => {
-    const found = toolClient(req.params.clientId, req.query.redirect_uri);
+  (_config: ServerConfig) =>
+  async (req: Request, res: Response): Promise<void> => {
+    const found = await toolClient(req.params.clientId, req.query.redirect_uri);
     if ("error" in found) {
       res.status(400).json({ message: found.error });
       return;
     }
-    res.json({ id: found.client.id, name: found.client.name });
+    res.json({
+      id: found.client.id,
+      name: found.client.name,
+      // A client that describes itself: the page names who published that
+      ...(found.client.host != null && { host: found.client.host }),
+    });
   };
 
 /**
@@ -64,7 +73,7 @@ export const authorizeTool = createRestHandler(
   {},
   async ({ userId, stores, config, req, res }) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const found = toolClient(body.client_id, body.redirect_uri);
+    const found = await toolClient(body.client_id, body.redirect_uri);
     // Never redirect where the client may not receive codes
     if ("error" in found) {
       res.status(400).json({ message: found.error });
@@ -111,9 +120,16 @@ export const authorizeTool = createRestHandler(
       });
       return;
     }
-    const resource = str(body.resource);
-    if (resource != null && resource.replace(/\/+$/, "") !== url) {
-      back({ error: "invalid_target", error_description: `Not ${url}` });
+    // This server's API, or its MCP endpoint; a token works for both
+    const resource = str(body.resource)?.replace(/\/+$/, "") ?? url;
+    if (resource !== url && resource !== url + mcpPath) {
+      // Most likely the tool was set up with another server of this
+      // deployment than the one the account is on, and clients don't follow
+      // `iss`: say so on the consent page, where the user can act on it
+      // (RFC 8707's invalid_target back to the client would only fail there)
+      res.status(400).json({
+        message: `Your account is on ${url}, not ${resource}. Set the tool up with ${url}${mcpPath} (MCP clients) or ${url}.`,
+      });
       return;
     }
     const apps = parseAppSelection(body.apps);
@@ -144,7 +160,7 @@ export const authorizeTool = createRestHandler(
       clientId: found.client.id,
       scopes,
       ...(apps != null && { apps }),
-      resource: url,
+      resource,
       codeHash: hashSecret(code),
       codeChallenge: challenge,
       redirectUri: body.redirect_uri as string,
@@ -227,7 +243,8 @@ export const toolToken =
     const body = (req.body ?? {}) as Record<string, unknown>;
     const stores = config.stores;
     const clientId = str(body.client_id);
-    if (clientId == null || !Object.hasOwn(toolClients, clientId)) {
+    // The grant holds the client checked at consent: nothing to fetch here
+    if (clientId == null || !clientIdForm(clientId)) {
       oauthError(res, "invalid_client", "Unknown client_id");
       return;
     }
@@ -352,7 +369,7 @@ export const listToolGrants = createRestHandler(
       mine.filter(inUse).map((g) => ({
         id: g.id,
         clientId: g.clientId,
-        clientName: toolClients[g.clientId]?.name ?? g.clientId,
+        clientName: clientLabel(g.clientId),
         scopes: g.scopes,
         apps: g.apps ?? { except: [] },
         createdAt: g.createdAt,
@@ -499,6 +516,22 @@ export const toolAuthServerMetadata =
       token_endpoint_auth_methods_supported: ["none"],
       revocation_endpoint_auth_methods_supported: ["none"],
       authorization_response_iss_parameter_supported: true,
+      // MCP clients name themselves with a metadata document URL (tools/cimd.ts)
+      client_id_metadata_document_supported: true,
       scopes_supported: toolScopes,
+    });
+  };
+
+/** RFC 9728: where MCP clients find how to get a token for /mcp */
+export const mcpResourceMetadata =
+  (config: ServerConfig) =>
+  (req: Request, res: Response): void => {
+    const url = serverUrl(config, req);
+    res.json({
+      resource: url + mcpPath,
+      authorization_servers: [url],
+      scopes_supported: toolScopes,
+      bearer_methods_supported: ["header"],
+      resource_name: "Bazaar",
     });
   };

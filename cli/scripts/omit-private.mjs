@@ -1,4 +1,4 @@
-// pnpm rewrites workspace:* into the packed manifest. The mock and the server
+// pnpm rewrites workspace:* into the packed manifest. The MCP tools, the mock and the server
 // are private (bundled), so drop them before pack and put the original package.json back after.
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +18,11 @@ if (mode === "remove") {
     "devDependencies",
     "optionalDependencies",
   ]) {
-    for (const name of ["@bzr/bazaar-mock", "@bzr/bazaar-server"]) {
+    for (const name of [
+      "@bzr/bazaar-mcp",
+      "@bzr/bazaar-mock",
+      "@bzr/bazaar-server",
+    ]) {
       if (pkg[field]?.[name] != null) delete pkg[field][name];
     }
   }
