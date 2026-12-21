@@ -42,6 +42,9 @@ export function getSqliteDbFactory(opts: {
     handleUsers[dbName] = (handleUsers[dbName] ?? 1) - 1;
     if (handleUsers[dbName] > 0) return;
     delete handleUsers[dbName];
+    // In memory, the open database is the file: closing it would lose the
+    // data. It stays until `drop` or `closeAll`.
+    if (opts.inMemory === true) return;
     if (sqliteDbs[dbName] != null) {
       sqliteDbs[dbName].close();
       delete sqliteDbs[dbName];

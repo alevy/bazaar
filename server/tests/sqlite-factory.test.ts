@@ -37,6 +37,29 @@ describe("SQLite factory (file-based)", () => {
   });
 });
 
+describe("SQLite factory (in memory)", () => {
+  // Each MCP data call opens the app DB on a socket of its own, and closes it
+  // when that socket goes: the next one must find what the last one wrote
+  test("keeps a database's data once its last handle closes, as a file does", async () => {
+    const factory = getSqliteDbFactory({ path: "", inMemory: true });
+    const first = await factory.openCollection("user1_app1");
+    unwrap(await first.schema.createCollection("notes"));
+    unwrap(await first.insertOne("notes", { id: "1", text: "hello" }));
+    await first.close();
+
+    expect(await factory.exists("user1_app1")).toBe(true);
+    const again = await factory.openCollection("user1_app1");
+    expect(unwrap(await again.getOne("notes", "1"))).toMatchObject({
+      text: "hello",
+    });
+    await again.close();
+
+    await factory.drop("user1_app1");
+    expect(await factory.exists("user1_app1")).toBe(false);
+    await factory.closeAll();
+  });
+});
+
 describe("storageBytes", () => {
   test("reads SQL backend stats", () => {
     expect(storageBytes({ storageBytes: 42 })).toBe(42);
